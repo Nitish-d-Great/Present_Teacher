@@ -10,6 +10,8 @@ import { loadAppState } from "@/lib/server/data";
 import { centreHasBatches, createAccount, DEMO_EMAIL, DEMO_PASSWORD, ensureDemoAccount, seedSampleData, UserError } from "@/lib/server/accounts";
 import * as attendance from "@/lib/server/attendance";
 import * as roster from "@/lib/server/roster";
+import { loadReport } from "@/lib/server/reports";
+import type { ReportData } from "@/lib/reports";
 import type { ActionResult, AppState, BatchInput, NewStudentInput, OptIn, SignupInput } from "@/lib/types";
 
 type Ctx = { userId: string; centreId: string };
@@ -133,4 +135,18 @@ export async function saveBatchAction(input: BatchInput) {
 }
 export async function archiveBatchAction(batchId: string) {
   return act(({ centreId }) => roster.archiveBatch(centreId, batchId));
+}
+
+// ---------- reports ----------
+
+export async function getReportAction(month: string): Promise<{ data?: ReportData; error?: string }> {
+  const c = await currentUser();
+  if (!c) return { error: "Your login has expired. Please log in again." };
+  try {
+    return { data: await loadReport(c.centreId, month) };
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    console.error(e);
+    return { error: "Couldn't load the report. Please try again." };
+  }
 }

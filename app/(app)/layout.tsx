@@ -9,6 +9,7 @@ const NAV = [
   { href: "/today", label: "Today", icon: "📅" },
   { href: "/students", label: "Students", icon: "👦" },
   { href: "/batches", label: "Batches", icon: "📚" },
+  { href: "/reports", label: "Reports", icon: "📊" },
   { href: "/messages", label: "Messages", icon: "💬" },
 ];
 
@@ -24,8 +25,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!ready || !account || !data) return null;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-emerald-600 px-4 py-3 text-white">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col print:max-w-none">
+      <header className="sticky top-0 z-20 print:hidden flex items-center justify-between bg-emerald-600 px-4 py-3 text-white">
         <div className="min-w-0">
           <p className="truncate text-lg font-bold">{data.centre.name}</p>
           <p className="truncate text-xs text-emerald-100">
@@ -37,19 +38,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </button>
       </header>
 
-      <main className="flex-1 px-4 pt-4 pb-28">{children}</main>
+      <main className="flex-1 px-4 pt-4 pb-28 print:p-0">{children}</main>
 
       {toast && (
         <div
           role="status"
-          className="fixed inset-x-4 top-20 z-30 mx-auto max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-center text-sm text-white shadow-lg"
+          className="fixed inset-x-4 top-20 z-30 print:hidden mx-auto max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-center text-sm text-white shadow-lg"
         >
           {toast}
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white">
-        <div className="mx-auto grid max-w-md grid-cols-4">
+      <nav className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-md grid-cols-5">
           {NAV.map((n) => {
             const active = pathname.startsWith(n.href) || (n.href === "/today" && pathname.startsWith("/session"));
             return (

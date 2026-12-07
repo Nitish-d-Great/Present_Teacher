@@ -12,7 +12,8 @@ The tutor screens run on a Neon Postgres database with server-side login. WhatsA
 | --- | --- |
 | Email or mobile + password login (30-day session, lockout after 5 wrong tries) | |
 | Today screen, one-tap marking, left early, undo, end/cancel class | Real WhatsApp sending (Meta Cloud API) |
-| Students: add one, CSV import with re-upload rule | Attendance history and reports |
+| Reports: by student and by class, monthly summary, Excel download, print/PDF | |
+| Students: add one, CSV import with re-upload rule | |
 | Batches: create, edit, archive | Settings, admin panel, offline queue |
 | Message log in English and Hindi | Server-side "not arrived" scheduler |
 

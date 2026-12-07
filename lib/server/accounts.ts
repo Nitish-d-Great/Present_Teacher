@@ -1,8 +1,9 @@
 import "server-only";
 import bcrypt from "bcryptjs";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { batches, batchStudents, centres, loginAttempts, students, users } from "@/db/schema";
+import { attendanceEvents, batches, batchStudents, centres, loginAttempts, sessions, students, users } from "@/db/schema";
+import { dayOfWeekIST, todayIST } from "@/lib/time";
 import { parseLoginId, passwordProblem } from "@/lib/validation";
 import { sampleBatches, sampleStudents } from "@/lib/sampleData";
 import type { SignupInput } from "@/lib/types";
@@ -136,10 +137,13 @@ export async function seedSampleData(centreId: string): Promise<void> {
   ]);
 }
 
-/** The shared demo account, created with sample data the first time it's used. */
+/** The shared demo account, created with sample data (and 3 weeks of past attendance) the first time it's used. */
 export async function ensureDemoAccount(): Promise<void> {
-  const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, DEMO_EMAIL));
-  if (existing) return;
+  const [existing] = await db.select({ centreId: users.centreId }).from(users).where(eq(users.email, DEMO_EMAIL));
+  if (existing?.centreId) {
+    await ensureDemoHistory(existing.centreId);
+    return;
+  }
   const user = await createAccount({
     name: "Demo Tutor",
     loginId: DEMO_EMAIL,
@@ -149,6 +153,86 @@ export async function ensureDemoAccount(): Promise<void> {
     language: "both",
   });
   await seedSampleData(user.centreId);
+  await ensureDemoHistory(user.centreId);
+}
+
+// Small deterministic random generator, so the demo history looks the same every time it's created.
+function seeded(seed: number) {
+  let x = seed || 1;
+  return () => {
+    x = (x * 1103515245 + 12345) % 2147483648;
+    return x / 2147483648;
+  };
+}
+
+/** IST date + "16:05" → Date */
+function istDate(date: string, minutes: number): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 0, minutes) - 330 * 60_000);
+}
+
+/**
+ * Demo only: fills the last 21 days with realistic attendance so Reports has something to show.
+ * Runs once (skipped if the centre already has any class before today).
+ */
+async function ensureDemoHistory(centreId: string): Promise<void> {
+  const today = todayIST();
+  const [past] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(sessions)
+    .innerJoin(batches, eq(batches.id, sessions.batchId))
+    .where(and(eq(batches.centreId, centreId), lt(sessions.date, today)));
+  if ((past?.n ?? 0) > 0) return;
+
+  const [batchRows, roster, [user]] = await Promise.all([
+    db.select().from(batches).where(and(eq(batches.centreId, centreId), eq(batches.archived, false))),
+    db
+      .select({ batchId: batchStudents.batchId, studentId: batchStudents.studentId, optIn: students.optInStatus })
+      .from(batchStudents)
+      .innerJoin(students, eq(students.id, batchStudents.studentId))
+      .where(and(eq(students.centreId, centreId), eq(students.archived, false))),
+    db.select({ id: users.id }).from(users).where(eq(users.centreId, centreId)),
+  ]);
+  const rand = seeded(42);
+  const sessionValues: (typeof sessions.$inferInsert)[] = [];
+  const eventValues: (typeof attendanceEvents.$inferInsert)[] = [];
+
+  for (let back = 21; back >= 1; back--) {
+    const day = new Date(Date.now() - back * 24 * 60 * 60 * 1000);
+    const date = todayIST(day);
+    const dow = dayOfWeekIST(day);
+    for (const b of batchRows) {
+      if (!b.daysOfWeek.includes(dow) || !roster.some((r) => r.batchId === b.id)) continue;
+      const [sh, sm] = b.startTime.split(":").map(Number);
+      const [eh, em] = b.endTime.split(":").map(Number);
+      const start = sh * 60 + sm;
+      const end = eh * 60 + em;
+      const sessionId = crypto.randomUUID();
+      if (rand() < 0.05) {
+        sessionValues.push({ id: sessionId, batchId: b.id, date, status: "cancelled" });
+        continue;
+      }
+      sessionValues.push({ id: sessionId, batchId: b.id, date, status: "ended", endedAt: istDate(date, end), notArrivedSent: true });
+      for (const r of roster.filter((x) => x.batchId === b.id)) {
+        if (rand() < 0.12) continue; // absent
+        const late = rand() < 0.15;
+        const inAt = istDate(date, start + (late ? 12 + Math.floor(rand() * 15) : Math.floor(rand() * 9) - 4));
+        const sent = r.optIn === "confirmed";
+        eventValues.push({ sessionId, studentId: r.studentId, type: "in", eventTime: inAt, recordedAt: inAt, recordedBy: user?.id, clientEventId: crypto.randomUUID(), messageSent: sent });
+        if (rand() < 0.07) {
+          const outAt = istDate(date, end - 20 - Math.floor(rand() * 30));
+          eventValues.push({ sessionId, studentId: r.studentId, type: "out_early", eventTime: outAt, recordedAt: outAt, recordedBy: user?.id, clientEventId: crypto.randomUUID(), messageSent: sent });
+        }
+      }
+    }
+  }
+  if (!sessionValues.length) return;
+  // Students must exist before the history starts, or the reports would (correctly) leave those days out.
+  await db.batch([
+    db.update(students).set({ createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) }).where(eq(students.centreId, centreId)),
+    db.insert(sessions).values(sessionValues),
+    ...(eventValues.length ? [db.insert(attendanceEvents).values(eventValues)] : []),
+  ]);
 }
 
 export async function centreHasBatches(centreId: string): Promise<boolean> {
