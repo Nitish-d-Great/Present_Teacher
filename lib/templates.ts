@@ -1,0 +1,53 @@
+import type { Lang, TemplateName } from "./types";
+
+export type TemplateVars = {
+  centre: string;
+  student?: string;
+  subject?: string;
+  time?: string;
+  start?: string;
+};
+
+// Wording matches the six templates in the MVP plan (to be approved by Meta as "utility").
+const TEMPLATES: Record<TemplateName, { en: (v: TemplateVars) => string; hi: (v: TemplateVars) => string }> = {
+  opt_in: {
+    en: (v) => `${v.centre} will send you attendance updates for ${v.student}. Reply YES to confirm.`,
+    hi: (v) => `${v.centre} आपको ${v.student} की उपस्थिति की जानकारी भेजेगा। पुष्टि के लिए YES लिखें।`,
+  },
+  arrived: {
+    en: (v) => `${v.centre}: ${v.student} entered the ${v.subject} class at ${v.time}.`,
+    hi: (v) => `${v.centre}: ${v.student} ${v.time} बजे ${v.subject} की कक्षा में पहुँच गए।`,
+  },
+  not_arrived: {
+    en: (v) => `${v.centre}: ${v.student} has not arrived for ${v.subject} (scheduled ${v.start}).`,
+    hi: (v) => `${v.centre}: ${v.student} ${v.subject} की कक्षा (${v.start}) में अभी तक नहीं पहुँचे।`,
+  },
+  left_early: {
+    en: (v) => `${v.centre}: ${v.student} left the ${v.subject} class early at ${v.time}.`,
+    hi: (v) => `${v.centre}: ${v.student} ${v.time} बजे ${v.subject} की कक्षा से जल्दी निकल गए।`,
+  },
+  class_ended: {
+    en: (v) => `${v.centre}: ${v.subject} class ended at ${v.time}.`,
+    hi: (v) => `${v.centre}: ${v.subject} की कक्षा ${v.time} बजे समाप्त हुई।`,
+  },
+  correction: {
+    en: (v) => `${v.centre}: Please ignore the earlier message about ${v.student}. It was sent by mistake.`,
+    hi: (v) => `${v.centre}: ${v.student} के बारे में पिछला संदेश गलती से गया था, कृपया अनदेखा करें।`,
+  },
+};
+
+export function renderMessage(template: TemplateName, lang: Lang, vars: TemplateVars): string {
+  const t = TEMPLATES[template];
+  if (lang === "en") return t.en(vars);
+  if (lang === "hi") return t.hi(vars);
+  return `${t.en(vars)}\n\n${t.hi(vars)}`;
+}
+
+export const TEMPLATE_LABELS: Record<TemplateName, string> = {
+  opt_in: "Opt-in",
+  arrived: "Arrived",
+  not_arrived: "Not arrived",
+  left_early: "Left early",
+  class_ended: "Class ended",
+  correction: "Correction",
+};

@@ -1,0 +1,155 @@
+import { sql } from "drizzle-orm";
+import {
+  pgTable,
+  pgEnum,
+  uuid,
+  text,
+  integer,
+  boolean,
+  jsonb,
+  timestamp,
+  date,
+  time,
+  numeric,
+  primaryKey,
+  uniqueIndex,
+  index,
+  check,
+} from "drizzle-orm/pg-core";
+
+export const languageEnum = pgEnum("language", ["en", "hi", "both"]);
+export const planEnum = pgEnum("plan", ["trial", "paid"]);
+export const centreStatusEnum = pgEnum("centre_status", ["active", "suspended"]);
+export const roleEnum = pgEnum("role", ["owner", "tutor", "admin"]);
+export const optInEnum = pgEnum("opt_in_status", [
+  "pending",
+  "confirmed",
+  "opted_out",
+  "no_whatsapp",
+]);
+export const sessionStatusEnum = pgEnum("session_status", [
+  "scheduled",
+  "cancelled",
+  "ended",
+]);
+export const eventTypeEnum = pgEnum("event_type", ["in", "out_early", "undo"]);
+export const messageStatusEnum = pgEnum("message_status", [
+  "queued",
+  "sent",
+  "delivered",
+  "read",
+  "failed",
+]);
+
+export const centres = pgTable("centres", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  city: text("city"),
+  language: languageEnum("language").notNull().default("en"),
+  notArrivedDelayMin: integer("not_arrived_delay_min").notNull().default(15),
+  // e.g. { arrived: true, not_arrived: true, left_early: true, class_ended: true }
+  alertsEnabled: jsonb("alerts_enabled").$type<Record<string, boolean>>(),
+  plan: planEnum("plan").notNull().default("trial"),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  status: centreStatusEnum("status").notNull().default("active"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  centreId: uuid("centre_id").references(() => centres.id),
+  // Login: email OR mobile number (E.164), plus password. At least one identifier is required.
+  email: text("email").unique(), // stored lowercase
+  phone: text("phone").unique(),
+  passwordHash: text("password_hash").notNull(),
+  name: text("name"),
+  role: roleEnum("role").notNull().default("owner"),
+  totpSecret: text("totp_secret"), // admin only
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("users_email_or_phone", sql`${t.email} IS NOT NULL OR ${t.phone} IS NOT NULL`),
+]);
+
+export const batches = pgTable("batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  centreId: uuid("centre_id").notNull().references(() => centres.id),
+  name: text("name").notNull(),
+  subject: text("subject").notNull(),
+  daysOfWeek: integer("days_of_week").array().notNull(), // 0 = Sunday … 6 = Saturday
+  startTime: time("start_time").notNull(),
+  endTime: time("end_time").notNull(),
+  archived: boolean("archived").notNull().default(false),
+});
+
+export const students = pgTable(
+  "students",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    centreId: uuid("centre_id").notNull().references(() => centres.id),
+    name: text("name").notNull(),
+    parentName: text("parent_name"),
+    parentPhone: text("parent_phone").notNull(), // E.164, e.g. +919876543210
+    parentPhone2: text("parent_phone_2"),
+    optInStatus: optInEnum("opt_in_status").notNull().default("pending"),
+    optInAt: timestamp("opt_in_at", { withTimezone: true }),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("students_centre_phone_idx").on(t.centreId, t.parentPhone)],
+);
+
+export const batchStudents = pgTable(
+  "batch_students",
+  {
+    batchId: uuid("batch_id").notNull().references(() => batches.id),
+    studentId: uuid("student_id").notNull().references(() => students.id),
+  },
+  (t) => [primaryKey({ columns: [t.batchId, t.studentId] })],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    batchId: uuid("batch_id").notNull().references(() => batches.id),
+    date: date("date").notNull(),
+    status: sessionStatusEnum("status").notNull().default("scheduled"),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    notArrivedSent: boolean("not_arrived_sent").notNull().default(false),
+  },
+  (t) => [uniqueIndex("sessions_batch_date_idx").on(t.batchId, t.date)],
+);
+
+export const attendanceEvents = pgTable(
+  "attendance_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id").notNull().references(() => sessions.id),
+    studentId: uuid("student_id").notNull().references(() => students.id),
+    type: eventTypeEnum("type").notNull(),
+    eventTime: timestamp("event_time", { withTimezone: true }).notNull(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+    recordedBy: uuid("recorded_by").references(() => users.id),
+    clientEventId: text("client_event_id").notNull().unique(), // makes offline retries safe
+  },
+  (t) => [index("attendance_session_student_idx").on(t.sessionId, t.studentId)],
+);
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    centreId: uuid("centre_id").notNull().references(() => centres.id),
+    studentId: uuid("student_id").references(() => students.id),
+    template: text("template").notNull(),
+    language: text("language").notNull(),
+    toPhone: text("to_phone").notNull(),
+    waMessageId: text("wa_message_id"),
+    status: messageStatusEnum("status").notNull().default("queued"),
+    error: text("error"),
+    costInr: numeric("cost_inr", { precision: 8, scale: 3 }),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("messages_wa_id_idx").on(t.waMessageId)],
+);

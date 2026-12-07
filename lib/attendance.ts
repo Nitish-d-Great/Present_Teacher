@@ -1,0 +1,46 @@
+import type { AttendanceEvent, Batch, Session } from "./types";
+import { toMinutes } from "./time";
+
+export const UNDO_WINDOW_MS = 10 * 60 * 1000;
+
+export type StudentMark = {
+  status: "none" | "in" | "out_early";
+  event: AttendanceEvent | null; // the event that set the current status
+};
+
+/** Works out a student's current status: each Undo cancels the latest event still in effect. */
+export function studentMark(events: AttendanceEvent[], studentId: string): StudentMark {
+  const stack: AttendanceEvent[] = [];
+  for (const e of events) {
+    if (e.studentId !== studentId) continue;
+    if (e.type === "undo") stack.pop();
+    else stack.push(e);
+  }
+  const top = stack.at(-1) ?? null;
+  return { status: top ? (top.type as "in" | "out_early") : "none", event: top };
+}
+
+export function canUndo(mark: StudentMark, now: Date): boolean {
+  return !!mark.event && now.getTime() - Date.parse(mark.event.at) <= UNDO_WINDOW_MS;
+}
+
+/** Class ended goes only to students still In (not those who left early or never came). */
+export function classEndedRecipients(events: AttendanceEvent[], studentIds: string[]): string[] {
+  return studentIds.filter((id) => studentMark(events, id).status === "in");
+}
+
+/** Not arrived is due once, after start + delay, before the class ends, and never on a cancelled or ended day. */
+export function notArrivedDue(
+  session: Session | undefined,
+  batch: Batch,
+  delayMin: number,
+  nowMinutes: number,
+): boolean {
+  if (session && (session.status !== "scheduled" || session.notArrivedSent)) return false;
+  const due = toMinutes(batch.start) + delayMin;
+  return nowMinutes >= due && nowMinutes < toMinutes(batch.end);
+}
+
+export function sessionKey(batchId: string, date: string): string {
+  return `${batchId}:${date}`;
+}

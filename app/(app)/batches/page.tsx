@@ -1,0 +1,139 @@
+"use client";
+
+import { useState } from "react";
+import { useStore } from "@/lib/demoStore";
+import { DAY_LABELS, formatHM } from "@/lib/time";
+import { Button, Card, ErrorText, Field, Sheet } from "@/components/ui";
+import type { Batch } from "@/lib/types";
+
+type FormState = { id?: string; name: string; subject: string; days: number[]; start: string; end: string };
+const EMPTY: FormState = { name: "", subject: "", days: [1, 2, 3, 4, 5, 6], start: "16:00", end: "17:30" };
+// Monday first, the way most Indian timetables are written.
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function daysText(days: number[]): string {
+  if (days.length === 7) return "Every day";
+  if (days.length === 6 && !days.includes(0)) return "Mon–Sat";
+  return DAY_ORDER.filter((d) => days.includes(d)).map((d) => DAY_LABELS[d]).join(", ");
+}
+
+export default function BatchesPage() {
+  const { data, saveBatch, archiveBatch } = useStore();
+  const [form, setForm] = useState<FormState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!data) return null;
+
+  const batches = data.batches.filter((b) => !b.archived).sort((a, b) => a.start.localeCompare(b.start));
+  const countFor = (id: string) => data.students.filter((s) => !s.archived && s.batchIds.includes(id)).length;
+
+  function edit(b: Batch) {
+    setError(null);
+    setForm({ id: b.id, name: b.name, subject: b.subject, days: b.days, start: b.start, end: b.end });
+  }
+
+  return (
+    <div>
+      <h1 className="text-xl font-bold text-slate-900">Batches</h1>
+      <p className="mb-4 text-sm text-slate-600">{batches.length} active batches</p>
+
+      <Button
+        className="mb-4 w-full"
+        onClick={() => {
+          setError(null);
+          setForm(EMPTY);
+        }}
+      >
+        + Create batch
+      </Button>
+
+      <ul className="space-y-2">
+        {batches.map((b) => (
+          <li key={b.id}>
+            <button onClick={() => edit(b)} className="w-full text-left">
+              <Card className="active:bg-slate-50">
+                <p className="font-semibold text-slate-900">{b.name}</p>
+                <p className="text-sm text-slate-600">
+                  {b.subject} · {formatHM(b.start)}–{formatHM(b.end)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {daysText(b.days)} · {countFor(b.id)} students
+                </p>
+              </Card>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <Sheet open={!!form} onClose={() => setForm(null)} title={form?.id ? "Edit batch" : "Create batch"}>
+        {form && (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const err = saveBatch(form);
+              setError(err);
+              if (!err) setForm(null);
+            }}
+          >
+            <Field
+              label="Batch name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Class 12 Chemistry"
+              required
+            />
+            <Field
+              label="Subject"
+              hint="Used in parent messages: “entered the Chemistry class”"
+              value={form.subject}
+              onChange={(e) => setForm({ ...form, subject: e.target.value })}
+              placeholder="e.g. Chemistry"
+              required
+            />
+            <div>
+              <span className="mb-1 block text-sm font-medium text-slate-700">Days</span>
+              <div className="grid grid-cols-7 gap-1">
+                {DAY_ORDER.map((d) => {
+                  const on = form.days.includes(d);
+                  return (
+                    <button
+                      type="button"
+                      key={d}
+                      onClick={() => setForm({ ...form, days: on ? form.days.filter((x) => x !== d) : [...form.days, d] })}
+                      className={`min-h-11 rounded-lg text-sm font-semibold ${on ? "bg-emerald-600 text-white" : "border border-slate-300 bg-white text-slate-600"}`}
+                    >
+                      {DAY_LABELS[d]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Starts" type="time" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} required />
+              <Field label="Ends" type="time" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} required />
+            </div>
+            <ErrorText>{error}</ErrorText>
+            <Button type="submit" className="w-full">
+              {form.id ? "Save changes" : "Create batch"}
+            </Button>
+            {form.id && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full text-rose-700"
+                onClick={() => {
+                  if (window.confirm("Archive this batch? Its attendance history is kept.")) {
+                    archiveBatch(form.id!);
+                    setForm(null);
+                  }
+                }}
+              >
+                Archive batch
+              </Button>
+            )}
+          </form>
+        )}
+      </Sheet>
+    </div>
+  );
+}

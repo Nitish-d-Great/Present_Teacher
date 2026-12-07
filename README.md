@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Present Teacher
 
-## Getting Started
+Present Teacher is a simple web app for coaching centres. Tutors mark attendance with one tap, and parents get instant WhatsApp alerts when their child arrives, hasn't arrived, leaves early or class ends.
 
-First, run the development server:
+The full product plan is in [docs/Coaching Attendance WhatsApp Alerts — MVP Plan.md](docs/Coaching%20Attendance%20WhatsApp%20Alerts%20—%20MVP%20Plan.md).
+
+## Status
+
+Demo build. The tutor screens work with sample data saved in the browser. WhatsApp messages are shown in an in-app log, not sent yet.
+
+| Done | Not yet |
+| --- | --- |
+| Email or mobile + password login and sign-up | Neon database (data is per browser for now) |
+| Today screen, one-tap marking, left early, undo, end/cancel class | Real WhatsApp sending (Meta Cloud API) |
+| Students: add one, CSV import with re-upload rule | Attendance history and reports |
+| Batches: create, edit, archive | Settings, admin panel, offline queue |
+| Message log in English and Hindi | Server-side "not arrived" scheduler |
+
+## Run it locally
+
+Needs Node.js 20 or newer.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 and tap **Try the demo**. To test on a phone on the same Wi-Fi, run `npm run dev -- -H 0.0.0.0` and open `http://<your-computer's-IP>:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Commands
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the app for development |
+| `npm test` | Run the automated tests |
+| `npm run lint` | Check code style |
+| `npm run build` | Production build |
+| `npm run db:generate` | Create a SQL migration from `db/schema.ts` |
+| `npm run db:migrate` | Apply migrations to the database in `DATABASE_URL` |
 
-## Learn More
+## Settings
 
-To learn more about Next.js, take a look at the following resources:
+Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Code layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+app/            screens: login, signup, today, session/[batchId], students, batches, messages
+components/     shared UI pieces
+lib/            attendance rules, message templates, CSV import, IST time helpers, demo data store
+db/             database schema (Drizzle) and SQL migrations
+docs/           product plan
+```

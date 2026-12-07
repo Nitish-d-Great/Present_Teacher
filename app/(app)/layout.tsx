@@ -1,0 +1,72 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useStore } from "@/lib/demoStore";
+
+const NAV = [
+  { href: "/today", label: "Today", icon: "📅" },
+  { href: "/students", label: "Students", icon: "👦" },
+  { href: "/batches", label: "Batches", icon: "📚" },
+  { href: "/messages", label: "Messages", icon: "💬" },
+];
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const { ready, account, data, toast, logout } = useStore();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (ready && !account) router.replace("/login");
+  }, [ready, account, router]);
+
+  if (!ready || !account || !data) return null;
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col">
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-emerald-600 px-4 py-3 text-white">
+        <div className="min-w-0">
+          <p className="truncate text-lg font-bold">{data.centre.name}</p>
+          <p className="truncate text-xs text-emerald-100">
+            {account.name} · Demo mode
+          </p>
+        </div>
+        <button onClick={logout} className="ml-3 shrink-0 rounded-lg px-3 py-2 text-sm font-medium active:bg-emerald-700">
+          Log out
+        </button>
+      </header>
+
+      <main className="flex-1 px-4 pt-4 pb-28">{children}</main>
+
+      {toast && (
+        <div
+          role="status"
+          className="fixed inset-x-4 top-20 z-30 mx-auto max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-center text-sm text-white shadow-lg"
+        >
+          {toast}
+        </div>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-md grid-cols-4">
+          {NAV.map((n) => {
+            const active = pathname.startsWith(n.href) || (n.href === "/today" && pathname.startsWith("/session"));
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                className={`flex flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${active ? "text-emerald-700" : "text-slate-500"}`}
+              >
+                <span className="text-xl" aria-hidden>
+                  {n.icon}
+                </span>
+                {n.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
