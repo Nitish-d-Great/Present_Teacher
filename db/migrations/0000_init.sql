@@ -15,6 +15,7 @@ CREATE TABLE "attendance_events" (
 	"recorded_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"recorded_by" uuid,
 	"client_event_id" text NOT NULL,
+	"message_sent" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "attendance_events_client_event_id_unique" UNIQUE("client_event_id")
 );
 --> statement-breakpoint
@@ -48,6 +49,12 @@ CREATE TABLE "centres" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "login_attempts" (
+	"identifier" text PRIMARY KEY NOT NULL,
+	"failures" integer DEFAULT 0 NOT NULL,
+	"locked_until" timestamp with time zone
+);
+--> statement-breakpoint
 CREATE TABLE "messages" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"centre_id" uuid NOT NULL,
@@ -55,6 +62,7 @@ CREATE TABLE "messages" (
 	"template" text NOT NULL,
 	"language" text NOT NULL,
 	"to_phone" text NOT NULL,
+	"body" text NOT NULL,
 	"wa_message_id" text,
 	"status" "message_status" DEFAULT 'queued' NOT NULL,
 	"error" text,

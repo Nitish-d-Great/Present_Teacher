@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { useStore } from "@/lib/demoStore";
+import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
 import { canUndo, sessionKey, studentMark } from "@/lib/attendance";
 import { dayOfWeekIST, formatClock, formatHM, todayIST } from "@/lib/time";

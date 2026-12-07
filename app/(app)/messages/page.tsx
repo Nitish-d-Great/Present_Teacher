@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore } from "@/lib/demoStore";
+import { useStore } from "@/lib/store";
 import { formatClock, todayIST } from "@/lib/time";
 import { TEMPLATE_LABELS } from "@/lib/templates";
 import { Badge, Card, displayPhone } from "@/components/ui";
@@ -24,9 +24,9 @@ export default function MessagesPage() {
   return (
     <div>
       <h1 className="text-xl font-bold text-slate-900">WhatsApp messages</h1>
-      <p className="mb-1 text-sm text-slate-600">{todayCount} sent today</p>
+      <p className="mb-1 text-sm text-slate-600">{todayCount} today</p>
       <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-        Demo mode: this is exactly what parents would receive. Real sending starts once WhatsApp is connected.
+        WhatsApp isn&apos;t connected yet. These messages are saved exactly as parents will receive them, and will be sent once it is.
       </p>
 
       {data.messages.length === 0 && (

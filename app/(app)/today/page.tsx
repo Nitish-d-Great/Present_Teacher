@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useStore } from "@/lib/demoStore";
+import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
 import { dayOfWeekIST, formatHM, formatLongDate, minutesNowIST, toMinutes, todayIST } from "@/lib/time";
 import { sessionKey, studentMark } from "@/lib/attendance";

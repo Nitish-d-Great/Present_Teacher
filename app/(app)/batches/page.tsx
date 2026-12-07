@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useStore } from "@/lib/demoStore";
+import { useStore } from "@/lib/store";
 import { DAY_LABELS, formatHM } from "@/lib/time";
 import { Button, Card, ErrorText, Field, Sheet } from "@/components/ui";
 import type { Batch } from "@/lib/types";
@@ -68,9 +68,9 @@ export default function BatchesPage() {
         {form && (
           <form
             className="space-y-4"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const err = saveBatch(form);
+              const err = await saveBatch(form);
               setError(err);
               if (!err) setForm(null);
             }}

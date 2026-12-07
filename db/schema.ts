@@ -131,6 +131,7 @@ export const attendanceEvents = pgTable(
     recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
     recordedBy: uuid("recorded_by").references(() => users.id),
     clientEventId: text("client_event_id").notNull().unique(), // makes offline retries safe
+    messageSent: boolean("message_sent").notNull().default(false), // decides whether Undo sends a Correction
   },
   (t) => [index("attendance_session_student_idx").on(t.sessionId, t.studentId)],
 );
@@ -144,6 +145,7 @@ export const messages = pgTable(
     template: text("template").notNull(),
     language: text("language").notNull(),
     toPhone: text("to_phone").notNull(),
+    body: text("body").notNull(), // the exact text the parent receives
     waMessageId: text("wa_message_id"),
     status: messageStatusEnum("status").notNull().default("queued"),
     error: text("error"),
@@ -153,3 +155,10 @@ export const messages = pgTable(
   },
   (t) => [index("messages_wa_id_idx").on(t.waMessageId)],
 );
+
+/** Failed login counter per email/mobile, used to lock out password guessing. */
+export const loginAttempts = pgTable("login_attempts", {
+  identifier: text("identifier").primaryKey(),
+  failures: integer("failures").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+});

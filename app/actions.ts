@@ -1,0 +1,136 @@
+"use server";
+
+/**
+ * Everything the screens can ask the server to do. Each action checks the login session,
+ * works only on the signed-in tutor's own centre, and returns a message plus the fresh state.
+ */
+import { AuthError, CredentialsSignin } from "next-auth";
+import { auth, signIn, signOut } from "@/auth";
+import { loadAppState } from "@/lib/server/data";
+import { centreHasBatches, createAccount, DEMO_EMAIL, DEMO_PASSWORD, ensureDemoAccount, seedSampleData, UserError } from "@/lib/server/accounts";
+import * as attendance from "@/lib/server/attendance";
+import * as roster from "@/lib/server/roster";
+import type { ActionResult, AppState, BatchInput, NewStudentInput, OptIn, SignupInput } from "@/lib/types";
+
+type Ctx = { userId: string; centreId: string };
+
+async function currentUser(): Promise<Ctx | null> {
+  const session = await auth();
+  const u = session?.user;
+  return u?.id && u.centreId ? { userId: u.id, centreId: u.centreId } : null;
+}
+
+const EXPIRED: ActionResult = { error: "Your login has expired. Please log in again.", state: null };
+
+async function act(fn: (c: Ctx) => Promise<string | void | undefined>): Promise<ActionResult> {
+  const c = await currentUser();
+  if (!c) return EXPIRED;
+  try {
+    const toast = (await fn(c)) ?? undefined;
+    return { toast, state: await loadAppState(c.userId, c.centreId) };
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message, state: await loadAppState(c.userId, c.centreId) };
+    console.error(e);
+    return { error: "Something went wrong. Please try again." };
+  }
+}
+
+export async function getState(): Promise<AppState> {
+  const c = await currentUser();
+  return c ? loadAppState(c.userId, c.centreId) : null;
+}
+
+// ---------- accounts ----------
+
+async function signInAndLoad(loginId: string, password: string): Promise<ActionResult> {
+  try {
+    await signIn("credentials", { loginId, password, redirect: false });
+  } catch (e) {
+    if (e instanceof CredentialsSignin && e.code === "locked") {
+      return { error: "Too many wrong attempts. Please wait 15 minutes and try again." };
+    }
+    if (e instanceof AuthError) return { error: "Wrong email/mobile number or password" };
+    throw e;
+  }
+  // The new login cookie only applies from the next request, so the screen calls getState() next.
+  return {};
+}
+
+export async function loginAction(loginId: string, password: string): Promise<ActionResult> {
+  return signInAndLoad(loginId, password);
+}
+
+export async function signupAction(input: SignupInput): Promise<ActionResult> {
+  try {
+    await createAccount(input);
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    throw e;
+  }
+  return signInAndLoad(input.loginId, input.password);
+}
+
+export async function loginDemoAction(): Promise<ActionResult> {
+  await ensureDemoAccount();
+  return signInAndLoad(DEMO_EMAIL, DEMO_PASSWORD);
+}
+
+export async function logoutAction(): Promise<void> {
+  await signOut({ redirect: false });
+}
+
+export async function loadSampleDataAction(): Promise<ActionResult> {
+  return act(async ({ centreId }) => {
+    if (await centreHasBatches(centreId)) throw new UserError("Sample data can only be added to an empty centre");
+    await seedSampleData(centreId);
+    return "Sample batches and students added";
+  });
+}
+
+// ---------- marking ----------
+
+export async function markInAction(batchId: string, studentId: string) {
+  return act(({ centreId, userId }) => attendance.markIn(centreId, userId, batchId, studentId));
+}
+export async function markOutEarlyAction(batchId: string, studentId: string) {
+  return act(({ centreId, userId }) => attendance.markOutEarly(centreId, userId, batchId, studentId));
+}
+export async function undoAction(batchId: string, studentId: string) {
+  return act(({ centreId, userId }) => attendance.undo(centreId, userId, batchId, studentId));
+}
+export async function endClassAction(batchId: string) {
+  return act(({ centreId }) => attendance.endClass(centreId, batchId));
+}
+export async function cancelClassAction(batchId: string) {
+  return act(({ centreId }) => attendance.cancelClass(centreId, batchId));
+}
+
+/** Called every 30 seconds while the app is open. The real scheduler will run this for all centres. */
+export async function tickAction(): Promise<ActionResult | null> {
+  const c = await currentUser();
+  if (!c) return null;
+  const n = await attendance.runNotArrived(c.centreId);
+  if (!n) return null;
+  return { toast: `Not arrived alert queued for ${n} parent${n === 1 ? "" : "s"}`, state: await loadAppState(c.userId, c.centreId) };
+}
+
+// ---------- students and batches ----------
+
+export async function addStudentAction(input: NewStudentInput) {
+  return act(({ centreId }) => roster.addStudent(centreId, input));
+}
+export async function importStudentsAction(csv: string) {
+  return act(({ centreId }) => roster.importStudents(centreId, csv));
+}
+export async function setOptInAction(studentId: string, optIn: OptIn) {
+  return act(({ centreId }) => roster.setOptIn(centreId, studentId, optIn));
+}
+export async function archiveStudentAction(studentId: string) {
+  return act(({ centreId }) => roster.archiveStudent(centreId, studentId));
+}
+export async function saveBatchAction(input: BatchInput) {
+  return act(({ centreId }) => roster.saveBatch(centreId, input));
+}
+export async function archiveBatchAction(batchId: string) {
+  return act(({ centreId }) => roster.archiveBatch(centreId, batchId));
+}

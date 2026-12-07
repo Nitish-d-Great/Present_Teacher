@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AuthShell, PasswordToggle } from "@/components/AuthShell";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
-import { useStore } from "@/lib/demoStore";
+import { useStore } from "@/lib/store";
 
 export default function LoginPage() {
   const { login, loginDemo } = useStore();
@@ -65,7 +65,9 @@ export default function LoginPage() {
           disabled={busy}
           onClick={async () => {
             setBusy(true);
-            await loginDemo();
+            const err = await loginDemo();
+            if (err) setError(err);
+            setBusy(false);
           }}
         >
           Try the demo (sample centre)

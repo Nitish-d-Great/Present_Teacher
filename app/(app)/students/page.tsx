@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useStore, type ImportPreview, type NewStudentInput } from "@/lib/demoStore";
+import { useStore, type ImportPreview, type NewStudentInput } from "@/lib/store";
 import { Badge, Button, Card, ErrorText, Field, Sheet, displayPhone, optInBadge } from "@/components/ui";
 import type { Batch, Student } from "@/lib/types";
 
@@ -162,19 +162,22 @@ function AddStudentForm({
   onDone,
 }: {
   batches: Batch[];
-  onSave: (input: NewStudentInput) => string | null;
+  onSave: (input: NewStudentInput) => Promise<string | null>;
   onDone: () => void;
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const set = (k: keyof NewStudentInput) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        const err = onSave(form);
+        setBusy(true);
+        const err = await onSave(form);
+        setBusy(false);
         setError(err);
         if (!err) {
           setForm(EMPTY_FORM);
@@ -195,8 +198,8 @@ function AddStudentForm({
       <Field label="Second parent number (optional)" value={form.parentPhone2} onChange={set("parentPhone2")} inputMode="tel" />
       <BatchPicker batches={batches} value={form.batchIds} onChange={(batchIds) => setForm((f) => ({ ...f, batchIds }))} />
       <ErrorText>{error}</ErrorText>
-      <Button type="submit" className="w-full">
-        Save and send opt-in
+      <Button type="submit" className="w-full" disabled={busy}>
+        {busy ? "Saving…" : "Save and send opt-in"}
       </Button>
     </form>
   );
@@ -279,7 +282,7 @@ function ImportForm({ onDone }: { onDone: () => void }) {
             className="w-full"
             disabled={preview.toCreate.length + preview.toUpdate.length === 0}
             onClick={() => {
-              applyImport(preview);
+              applyImport(csv);
               setPreview(null);
               setCsv("");
               onDone();

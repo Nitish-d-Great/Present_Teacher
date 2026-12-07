@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AuthShell, PasswordToggle } from "@/components/AuthShell";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
-import { useStore } from "@/lib/demoStore";
+import { useStore } from "@/lib/store";
 import type { Lang } from "@/lib/types";
 
 export default function SignupPage() {

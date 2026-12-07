@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useStore } from "@/lib/demoStore";
+import { useStore } from "@/lib/store";
 
 const NAV = [
   { href: "/today", label: "Today", icon: "📅" },
@@ -29,7 +29,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="min-w-0">
           <p className="truncate text-lg font-bold">{data.centre.name}</p>
           <p className="truncate text-xs text-emerald-100">
-            {account.name} · Demo mode
+            {account.name} · WhatsApp not connected yet
           </p>
         </div>
         <button onClick={logout} className="ml-3 shrink-0 rounded-lg px-3 py-2 text-sm font-medium active:bg-emerald-700">

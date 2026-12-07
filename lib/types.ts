@@ -3,12 +3,12 @@ export type OptIn = "pending" | "confirmed" | "opted_out" | "no_whatsapp";
 export type AlertKey = "arrived" | "not_arrived" | "left_early" | "class_ended";
 export type TemplateName = AlertKey | "opt_in" | "correction";
 
-export type Account = {
+/** The signed-in tutor, as the screens see it (never includes the password hash). */
+export type ClientAccount = {
   id: string;
   name: string;
-  email: string | null; // lowercase
-  phone: string | null; // E.164
-  passwordHash: string;
+  email: string | null;
+  phone: string | null;
 };
 
 export type Centre = {
@@ -64,9 +64,10 @@ export type OutMessage = {
   studentName: string;
   toPhone: string;
   text: string;
+  status: "queued" | "sent" | "delivered" | "read" | "failed";
 };
 
-/** Everything that belongs to one coaching centre. */
+/** Everything that belongs to one coaching centre (today's sessions and recent messages only). */
 export type CentreData = {
   centre: Centre;
   batches: Batch[];
@@ -74,3 +75,27 @@ export type CentreData = {
   sessions: Record<string, Session>; // key: `${batchId}:${date}`
   messages: OutMessage[];
 };
+
+export type AppState = { account: ClientAccount; data: CentreData } | null;
+
+export type NewStudentInput = {
+  name: string;
+  parentName: string;
+  parentPhone: string;
+  parentPhone2: string;
+  batchIds: string[];
+};
+
+export type BatchInput = Omit<Batch, "id" | "archived"> & { id?: string };
+
+export type SignupInput = {
+  name: string;
+  loginId: string;
+  password: string;
+  centreName: string;
+  city: string;
+  language: Lang;
+};
+
+/** What every server action returns: a message to show, and the fresh state. */
+export type ActionResult = { error?: string; toast?: string; state?: AppState };

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useStore } from "@/lib/demoStore";
+import { useStore } from "@/lib/store";
 
 /** Wrapper for login/sign-up: sends signed-in users straight to Today. */
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {

@@ -218,7 +218,7 @@ All endpoints run as Netlify Functions and require a signed-in session, except t
 One Next.js repository on GitHub, deployed to Netlify on every push to main; a preview deploy for every branch.
 
 ```
-classalert/
+Present_Teacher/
   app/                 pages: login, today, session/[id], batches, students, reports, settings, admin
   app/api/             route handlers (the endpoints above)
   lib/db.ts            Neon connection (serverless driver)
