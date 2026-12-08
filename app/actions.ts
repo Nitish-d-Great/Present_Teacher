@@ -118,8 +118,17 @@ export async function tickAction(): Promise<ActionResult | null> {
 
 // ---------- students and batches ----------
 
-export async function addStudentAction(input: NewStudentInput) {
-  return act(({ centreId }) => roster.addStudent(centreId, input));
+/** Adds a student; with markInBatchId, also marks them In for today's class in that batch. */
+export async function addStudentAction(input: NewStudentInput, markInBatchId?: string) {
+  return act(async ({ centreId, userId }) => {
+    const { id, message } = await roster.addStudent(centreId, {
+      ...input,
+      batchIds: markInBatchId && !input.batchIds.includes(markInBatchId) ? [...input.batchIds, markInBatchId] : input.batchIds,
+    });
+    if (!markInBatchId) return message;
+    await attendance.markIn(centreId, userId, markInBatchId, id);
+    return `${input.name.trim()} added and marked In. Opt-in message queued for parent`;
+  });
 }
 export async function importStudentsAction(csv: string) {
   return act(({ centreId }) => roster.importStudents(centreId, csv));

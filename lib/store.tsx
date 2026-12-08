@@ -132,7 +132,10 @@ function useStoreValue() {
 
   // ----- students -----
 
-  const addStudent = useCallback((input: NewStudentInput) => formAction(() => actions.addStudentAction(input)), [formAction]);
+  const addStudent = useCallback(
+    (input: NewStudentInput, markInBatchId?: string) => formAction(() => actions.addStudentAction(input, markInBatchId)),
+    [formAction],
+  );
 
   const previewImport = useCallback(
     (csv: string): ImportPreview => {

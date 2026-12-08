@@ -30,7 +30,7 @@ async function runBatch(queries: BatchItem<"pg">[]) {
   if (queries.length) await db.batch(queries as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
 }
 
-export async function addStudent(centreId: string, input: NewStudentInput): Promise<string> {
+export async function addStudent(centreId: string, input: NewStudentInput): Promise<{ id: string; message: string }> {
   const name = input.name.trim().replace(/\s+/g, " ");
   if (!name) throw new UserError("Enter the student's name");
   const phone = normalizeIndianMobile(input.parentPhone);
@@ -61,7 +61,7 @@ export async function addStudent(centreId: string, input: NewStudentInput): Prom
     ...(batchIds.length ? [db.insert(batchStudents).values(batchIds.map((batchId) => ({ batchId, studentId: id })))] : []),
     ...(planned.length ? [db.insert(messages).values(messageRows(centreId, centre.language, planned))] : []),
   ]);
-  return `${name} added. Opt-in message queued for parent`;
+  return { id, message: `${name} added. Opt-in message queued for parent` };
 }
 
 /**

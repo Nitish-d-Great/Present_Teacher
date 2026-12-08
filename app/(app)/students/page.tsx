@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useStore, type ImportPreview, type NewStudentInput } from "@/lib/store";
-import { Badge, Button, Card, ErrorText, Field, Sheet, displayPhone, optInBadge } from "@/components/ui";
-import type { Batch, Student } from "@/lib/types";
+import { useStore, type ImportPreview } from "@/lib/store";
+import { AddStudentForm } from "@/components/AddStudentForm";
+import { Badge, Button, Card, ErrorText, Sheet, displayPhone, optInBadge } from "@/components/ui";
+import type { Student } from "@/lib/types";
 
-const EMPTY_FORM: NewStudentInput = { name: "", parentName: "", parentPhone: "", parentPhone2: "", batchIds: [] };
 const SAMPLE_CSV = "Name,Parent Name,Parent Phone,Batches\nRohan Kumar,Anil Kumar,9876543210,Class 10 Maths\n";
 
 export default function StudentsPage() {
@@ -85,7 +85,7 @@ export default function StudentsPage() {
       </ul>
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add student">
-        <AddStudentForm batches={batches} onSave={addStudent} onDone={() => setAdding(false)} />
+        <AddStudentForm batches={batches} onSave={(input) => addStudent(input)} onDone={() => setAdding(false)} />
       </Sheet>
 
       <Sheet open={importing} onClose={() => setImporting(false)} title="Import students">
@@ -129,79 +129,6 @@ export default function StudentsPage() {
         )}
       </Sheet>
     </div>
-  );
-}
-
-function BatchPicker({ batches, value, onChange }: { batches: Batch[]; value: string[]; onChange: (ids: string[]) => void }) {
-  if (!batches.length) return <p className="text-sm text-slate-500">No batches yet. Create batches first to assign students.</p>;
-  return (
-    <div>
-      <span className="mb-1 block text-sm font-medium text-slate-700">Batches</span>
-      <div className="flex flex-wrap gap-2">
-        {batches.map((b) => {
-          const on = value.includes(b.id);
-          return (
-            <button
-              type="button"
-              key={b.id}
-              onClick={() => onChange(on ? value.filter((x) => x !== b.id) : [...value, b.id])}
-              className={`min-h-10 rounded-full border px-3 text-sm font-medium ${on ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white text-slate-700"}`}
-            >
-              {b.name}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function AddStudentForm({
-  batches,
-  onSave,
-  onDone,
-}: {
-  batches: Batch[];
-  onSave: (input: NewStudentInput) => Promise<string | null>;
-  onDone: () => void;
-}) {
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k: keyof NewStudentInput) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
-
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        const err = await onSave(form);
-        setBusy(false);
-        setError(err);
-        if (!err) {
-          setForm(EMPTY_FORM);
-          onDone();
-        }
-      }}
-    >
-      <Field label="Student name" value={form.name} onChange={set("name")} required />
-      <Field label="Parent name" value={form.parentName} onChange={set("parentName")} />
-      <Field
-        label="Parent WhatsApp number"
-        value={form.parentPhone}
-        onChange={set("parentPhone")}
-        inputMode="tel"
-        placeholder="98765 43210"
-        required
-      />
-      <Field label="Second parent number (optional)" value={form.parentPhone2} onChange={set("parentPhone2")} inputMode="tel" />
-      <BatchPicker batches={batches} value={form.batchIds} onChange={(batchIds) => setForm((f) => ({ ...f, batchIds }))} />
-      <ErrorText>{error}</ErrorText>
-      <Button type="submit" className="w-full" disabled={busy}>
-        {busy ? "Saving…" : "Save and send opt-in"}
-      </Button>
-    </form>
   );
 }
 

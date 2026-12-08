@@ -8,14 +8,16 @@ import { useNow } from "@/lib/useNow";
 import { canUndo, sessionKey, studentMark } from "@/lib/attendance";
 import { dayOfWeekIST, formatClock, formatHM, todayIST } from "@/lib/time";
 import { Badge, Button, Sheet } from "@/components/ui";
+import { AddStudentForm } from "@/components/AddStudentForm";
 import type { Student } from "@/lib/types";
 
 export default function SessionPage() {
   const { batchId } = useParams<{ batchId: string }>();
-  const { data, markIn, markOutEarly, undo, endClass, cancelClass } = useStore();
+  const { data, markIn, markOutEarly, undo, endClass, cancelClass, addStudent } = useStore();
   const now = useNow(15_000);
   const [selected, setSelected] = useState<Student | null>(null);
   const [confirm, setConfirm] = useState<"end" | "cancel" | null>(null);
+  const [adding, setAdding] = useState(false);
 
   if (!data) return null;
   const batch = data.batches.find((b) => b.id === batchId);
@@ -80,13 +82,24 @@ export default function SessionPage() {
         <p className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">Today&apos;s class is cancelled.</p>
       )}
       {open && (
-        <p className="mb-3 text-sm text-slate-500">Tap a name to mark In. Tap again for Left early or Undo.</p>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="text-sm text-slate-500">Tap a name to mark In. Tap again for Left early or Undo.</p>
+          <Button variant="secondary" className="min-h-10 shrink-0 px-3 text-sm" onClick={() => setAdding(true)}>
+            + New student
+          </Button>
+        </div>
       )}
 
       {roster.length === 0 ? (
         <p className="rounded-2xl bg-white p-4 text-center text-slate-600">
           No students in this batch yet.{" "}
-          <Link href="/students" className="font-semibold text-emerald-700">Add students</Link>
+          {open ? (
+            <button onClick={() => setAdding(true)} className="font-semibold text-emerald-700">
+              Add a student
+            </button>
+          ) : (
+            <Link href="/students" className="font-semibold text-emerald-700">Add students</Link>
+          )}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -147,6 +160,16 @@ export default function SessionPage() {
           </div>
         </div>
       )}
+
+      <Sheet open={adding} onClose={() => setAdding(false)} title={`Add student to ${batch.name}`}>
+        <AddStudentForm
+          batches={data.batches.filter((b) => !b.archived)}
+          initialBatchIds={[batch.id]}
+          markInLabel="Save and mark In"
+          onSave={(input, markInNow) => addStudent(input, markInNow ? batch.id : undefined)}
+          onDone={() => setAdding(false)}
+        />
+      </Sheet>
 
       <Sheet open={!!selected} onClose={() => setSelected(null)} title={selected?.name ?? ""}>
         {selected && selectedMark && (
