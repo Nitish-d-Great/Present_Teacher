@@ -8,10 +8,7 @@ import { dayOfWeekIST, formatClock, formatHM, minutesNowIST, todayIST } from "@/
 import type { AttendanceEvent } from "@/lib/types";
 import { toBatch, toCentre, toStudent } from "./data";
 import { UserError } from "./accounts";
-
-export function messageRows(centreId: string, language: string, planned: PlannedMessage[]) {
-  return planned.map((m) => ({ centreId, studentId: m.studentId, template: m.template, language, toPhone: m.toPhone, body: m.body }));
-}
+import { messageRows, recipientsFor } from "./recipients";
 
 async function getOrCreateSession(batchId: string, date: string) {
   await db.insert(sessions).values({ batchId, date }).onConflictDoNothing({ target: [sessions.batchId, sessions.date] });
@@ -36,8 +33,12 @@ async function context(centreId: string, batchId: string, studentId?: string) {
   if (!centreRow || !batchRow) throw new UserError("Batch not found");
   if (studentId && !studentRows[0]) throw new UserError("Student not found");
   const session = await getOrCreateSession(batchRow.id, todayIST());
-  const events = await sessionEvents(session.id);
+  const [events, recipients] = await Promise.all([
+    sessionEvents(session.id),
+    studentId ? recipientsFor([studentId]).then((m) => m.get(studentId) ?? []) : Promise.resolve([]),
+  ]);
   return {
+    recipients,
     centre: toCentre(centreRow),
     batch: toBatch(batchRow),
     student: studentRows[0] ? toStudent(studentRows[0]) : null,
@@ -70,32 +71,32 @@ async function recordEvent(
 }
 
 export async function markIn(centreId: string, userId: string, batchId: string, studentId: string): Promise<string | undefined> {
-  const { centre, batch, student, session, events } = await context(centreId, batchId, studentId);
+  const { centre, batch, student, session, events, recipients } = await context(centreId, batchId, studentId);
   if (session.status !== "scheduled") throw new UserError("This class is closed for today");
   if (studentMark(events, studentId).status !== "none") return undefined; // already marked (e.g. double tap)
-  const planned = planParentMessages(centre, "arrived", student!, { subject: batch.subject, time: formatClock(new Date()) });
+  const planned = planParentMessages(centre, "arrived", student!, { subject: batch.subject, time: formatClock(new Date()) }, recipients);
   await recordEvent(centreId, session.id, studentId, userId, "in", planned, centre.language);
-  return sentNote(planned.length > 0, "arrived", student!);
+  return sentNote(planned, "arrived", centre, student!);
 }
 
 export async function markOutEarly(centreId: string, userId: string, batchId: string, studentId: string): Promise<string | undefined> {
-  const { centre, batch, student, session, events } = await context(centreId, batchId, studentId);
+  const { centre, batch, student, session, events, recipients } = await context(centreId, batchId, studentId);
   if (session.status !== "scheduled") throw new UserError("This class is closed for today");
   if (studentMark(events, studentId).status !== "in") return undefined;
-  const planned = planParentMessages(centre, "left_early", student!, { subject: batch.subject, time: formatClock(new Date()) });
+  const planned = planParentMessages(centre, "left_early", student!, { subject: batch.subject, time: formatClock(new Date()) }, recipients);
   await recordEvent(centreId, session.id, studentId, userId, "out_early", planned, centre.language);
-  return sentNote(planned.length > 0, "left_early", student!);
+  return sentNote(planned, "left_early", centre, student!);
 }
 
 export async function undo(centreId: string, userId: string, batchId: string, studentId: string): Promise<string> {
-  const { centre, student, session, events } = await context(centreId, batchId, studentId);
+  const { centre, student, session, events, recipients } = await context(centreId, batchId, studentId);
   const mark = studentMark(events, studentId);
   if (session.status !== "scheduled") throw new UserError("This class is closed for today");
   if (!canUndo(mark, new Date())) throw new UserError("Undo is only possible within 10 minutes");
   // A correction goes out only if the original message actually went.
-  const planned = mark.event?.messageSent ? planParentMessages(centre, "correction", student!, {}) : [];
+  const planned = mark.event?.messageSent ? planParentMessages(centre, "correction", student!, {}, recipients) : [];
   await recordEvent(centreId, session.id, studentId, userId, "undo", planned, centre.language);
-  return planned.length ? `Undone. Correction message queued for ${student!.parentName ?? "parent"}` : "Undone";
+  return planned.length ? `Undone. ${sentNote(planned, "correction", centre, student!)}` : "Undone";
 }
 
 export async function endClass(centreId: string, batchId: string): Promise<string> {
@@ -114,9 +115,12 @@ export async function endClass(centreId: string, batchId: string): Promise<strin
     .innerJoin(students, eq(students.id, batchStudents.studentId))
     .where(and(eq(batchStudents.batchId, batch.id), eq(students.archived, false)));
   const ids = new Set(classEndedRecipients(events, roster.map((r) => r.s.id)));
+  const recipients = await recipientsFor([...ids]);
   const planned = roster
     .filter((r) => ids.has(r.s.id))
-    .flatMap((r) => planParentMessages(centre, "class_ended", toStudent(r.s), { subject: batch.subject, time: formatClock(now) }));
+    .flatMap((r) =>
+      planParentMessages(centre, "class_ended", toStudent(r.s), { subject: batch.subject, time: formatClock(now) }, recipients.get(r.s.id) ?? []),
+    );
   if (planned.length) await db.insert(messages).values(messageRows(centreId, centre.language, planned));
   const parents = new Set(planned.map((p) => p.studentId)).size;
   return `Class ended. ${parents} parent${parents === 1 ? "" : "s"} notified`;
@@ -174,9 +178,11 @@ export async function runNotArrived(centreId?: string): Promise<number> {
         .innerJoin(students, eq(students.id, batchStudents.studentId))
         .where(and(eq(batchStudents.batchId, batch.id), eq(students.archived, false))),
     ]);
-    const planned = roster
-      .filter((r) => studentMark(events, r.s.id).status === "none")
-      .flatMap((r) => planParentMessages(centre, "not_arrived", toStudent(r.s), { subject: batch.subject, start: formatHM(batch.start) }));
+    const absent = roster.filter((r) => studentMark(events, r.s.id).status === "none");
+    const recipients = await recipientsFor(absent.map((r) => r.s.id));
+    const planned = absent.flatMap((r) =>
+      planParentMessages(centre, "not_arrived", toStudent(r.s), { subject: batch.subject, start: formatHM(batch.start) }, recipients.get(r.s.id) ?? []),
+    );
     if (planned.length) await db.insert(messages).values(messageRows(c.id, centre.language, planned));
     sent += new Set(planned.map((p) => p.studentId)).size;
   }

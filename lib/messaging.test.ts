@@ -1,0 +1,41 @@
+import { describe, it, expect } from "vitest";
+import { planParentMessages, sentNote, type Recipient } from "./messaging";
+import type { Centre } from "./types";
+
+const centre: Centre = {
+  name: "Sharma Classes",
+  city: "Kanpur",
+  language: "en",
+  notArrivedDelayMin: 15,
+  alerts: { arrived: true, not_arrived: true, left_early: true, class_ended: false },
+};
+const mum: Recipient = { channel: "telegram", chatId: "111", label: "Sunita" };
+const dad: Recipient = { channel: "telegram", chatId: "222", label: "Rakesh" };
+const student = { id: "s1", name: "Aarav", optIn: "confirmed" as const, parentName: "Rakesh" };
+const vars = { subject: "Maths", time: "4:05 PM" };
+
+describe("planParentMessages", () => {
+  it("sends one message to each connected parent", () => {
+    const planned = planParentMessages(centre, "arrived", student, vars, [mum, dad]);
+    expect(planned.map((p) => p.recipient.chatId)).toEqual(["111", "222"]);
+    expect(planned[0].body).toBe("Sharma Classes: Aarav entered the Maths class at 4:05 PM.");
+  });
+  it("sends nothing if no parent is connected, the parent stopped, or the alert is off", () => {
+    expect(planParentMessages(centre, "arrived", student, vars, [])).toEqual([]);
+    expect(planParentMessages(centre, "arrived", { ...student, optIn: "opted_out" }, vars, [mum])).toEqual([]);
+    expect(planParentMessages(centre, "class_ended", student, vars, [mum])).toEqual([]);
+  });
+  it("never sends the old opt-in message (parents connect via their link)", () => {
+    expect(planParentMessages(centre, "opt_in", { ...student, optIn: "pending" }, {}, [mum])).toEqual([]);
+  });
+});
+
+describe("sentNote", () => {
+  it("names who got the message, or says why nobody did", () => {
+    expect(sentNote(planParentMessages(centre, "arrived", student, vars, [mum, dad]), "arrived", centre, student)).toBe(
+      "Arrived message sent to Sunita, Rakesh",
+    );
+    expect(sentNote([], "arrived", centre, student)).toBe("Saved. No message: parent hasn't connected Telegram");
+    expect(sentNote([], "class_ended", centre, student)).toBe("Saved. This alert is switched off");
+  });
+});

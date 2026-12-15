@@ -1,39 +1,46 @@
 import type { AlertKey, Centre, Student, TemplateName } from "./types";
 import { renderMessage, type TemplateVars } from "./templates";
 
-export type PlannedMessage = { template: TemplateName; toPhone: string; body: string; studentId: string };
+/** A parent's connected messaging account. */
+export type Recipient = { channel: "telegram"; chatId: string; label: string | null };
+
+export type PlannedMessage = { template: TemplateName; body: string; studentId: string; recipient: Recipient };
 
 /**
- * Decides whether a parent may receive this template and builds the message(s).
- * - Opt-in goes only to parents who haven't answered yet.
- * - Everything else goes only to parents who replied YES, and only if the centre has that alert switched on.
- * - Both parent numbers get a copy.
+ * Decides whether a student's parents get this alert and builds one message per connected parent.
+ * - Only parents who connected (opt-in confirmed) get anything; /stop turns it off.
+ * - The centre can switch each alert type off.
+ * - The opt-in itself isn't a message any more: on Telegram the parent connects by tapping their link.
  */
 export function planParentMessages(
   centre: Centre,
   template: TemplateName,
-  student: Pick<Student, "id" | "name" | "parentPhone" | "parentPhone2" | "optIn">,
+  student: Pick<Student, "id" | "name" | "optIn">,
   vars: Omit<TemplateVars, "centre" | "student">,
+  recipients: Recipient[],
 ): PlannedMessage[] {
+  if (template === "opt_in") return [];
   if (template in centre.alerts && !centre.alerts[template as AlertKey]) return [];
-  const allowed = template === "opt_in" ? student.optIn === "pending" : student.optIn === "confirmed";
-  if (!allowed) return [];
+  if (student.optIn !== "confirmed" || !recipients.length) return [];
   const body = renderMessage(template, centre.language, { centre: centre.name, student: student.name, ...vars });
-  return [student.parentPhone, student.parentPhone2]
-    .filter((p): p is string => !!p)
-    .map((toPhone) => ({ template, toPhone, body, studentId: student.id }));
+  return recipients.map((recipient) => ({ template, body, studentId: student.id, recipient }));
 }
 
-export function sentNote(sent: boolean, template: TemplateName, student: Pick<Student, "parentName" | "optIn">): string {
-  const labels: Record<TemplateName, string> = {
-    opt_in: "Opt-in",
-    arrived: "Arrived",
-    not_arrived: "Not arrived",
-    left_early: "Left early",
-    class_ended: "Class ended",
-    correction: "Correction",
-  };
-  if (sent) return `${labels[template]} message queued for ${student.parentName ?? "parent"}`;
-  if (student.optIn !== "confirmed") return "Saved. No WhatsApp: parent hasn't opted in";
-  return "Saved. This alert is switched off";
+const LABELS: Record<TemplateName, string> = {
+  opt_in: "Opt-in",
+  arrived: "Arrived",
+  not_arrived: "Not arrived",
+  left_early: "Left early",
+  class_ended: "Class ended",
+  correction: "Correction",
+};
+
+/** The toast shown after marking: says who was messaged, or why nobody was. */
+export function sentNote(planned: PlannedMessage[], template: TemplateName, centre: Centre, student: Pick<Student, "parentName">): string {
+  if (planned.length) {
+    const who = planned.map((p) => p.recipient.label).filter(Boolean).join(", ") || student.parentName || "parent";
+    return `${LABELS[template]} message sent to ${who}`;
+  }
+  if (template in centre.alerts && !centre.alerts[template as AlertKey]) return "Saved. This alert is switched off";
+  return "Saved. No message: parent hasn't connected Telegram";
 }

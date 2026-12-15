@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { useStore, type ImportPreview } from "@/lib/store";
 import { AddStudentForm } from "@/components/AddStudentForm";
+import { ParentConnect } from "@/components/ParentConnect";
 import { Badge, Button, Card, ErrorText, Sheet, displayPhone, optInBadge } from "@/components/ui";
 import type { Student } from "@/lib/types";
 
 const SAMPLE_CSV = "Name,Parent Name,Parent Phone,Batches\nRohan Kumar,Anil Kumar,9876543210,Class 10 Maths\n";
 
 export default function StudentsPage() {
-  const { data, addStudent, setOptIn, archiveStudent } = useStore();
+  const { data, addStudent, archiveStudent } = useStore();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -34,7 +35,7 @@ export default function StudentsPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900">Students</h1>
           <p className="text-sm text-slate-600">
-            {total} students · {confirmed} parents opted in
+            {total} students · {confirmed} connected on Telegram
           </p>
         </div>
       </div>
@@ -97,22 +98,12 @@ export default function StudentsPage() {
           <div className="space-y-4">
             <div className="space-y-1 text-sm text-slate-700">
               <p>Parent: {current.parentName ?? "—"}</p>
-              <p>WhatsApp: {displayPhone(current.parentPhone)}</p>
+              <p>Mobile: {displayPhone(current.parentPhone)}</p>
               {current.parentPhone2 && <p>Second number: {displayPhone(current.parentPhone2)}</p>}
               <p>Batches: {current.batchIds.map((id) => batchName.get(id)).filter(Boolean).join(", ") || "None"}</p>
               <div className="pt-1">{optInBadge(current.optIn)}</div>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-              <p className="mb-2 font-semibold text-slate-700">Demo: simulate the parent&apos;s WhatsApp reply</p>
-              <div className="flex gap-2">
-                <Button variant="secondary" className="min-h-10 flex-1 text-sm" onClick={() => setOptIn(current.id, "confirmed")}>
-                  Parent replied YES
-                </Button>
-                <Button variant="secondary" className="min-h-10 flex-1 text-sm" onClick={() => setOptIn(current.id, "opted_out")}>
-                  Parent replied STOP
-                </Button>
-              </div>
-            </div>
+            <ParentConnect student={current} centreName={data.centre.name} />
             <Button
               variant="ghost"
               className="w-full text-rose-700"

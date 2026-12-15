@@ -38,6 +38,7 @@ export type Student = {
   optIn: OptIn;
   batchIds: string[];
   archived: boolean;
+  linkedParents: number; // parents connected on Telegram (and not stopped)
 };
 
 export type AttendanceEvent = {
@@ -62,9 +63,17 @@ export type OutMessage = {
   at: string;
   template: TemplateName;
   studentName: string;
-  toPhone: string;
+  channel: string;
+  to: string; // parent's Telegram name or phone
   text: string;
   status: "queued" | "sent" | "delivered" | "read" | "failed";
+  error: string | null;
+};
+
+/** What the Students screen shows to help a parent connect on Telegram. */
+export type ParentLinkInfo = {
+  url: string | null; // null when the Telegram bot isn't set up
+  parents: { name: string | null; active: boolean; linkedAt: string }[];
 };
 
 /** Everything that belongs to one coaching centre (today's sessions and recent messages only). */

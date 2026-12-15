@@ -129,8 +129,9 @@ export async function seedSampleData(centreId: string): Promise<void> {
         name: s.name,
         parentName: s.parentName,
         parentPhone: s.parentPhone,
-        optInStatus: s.optIn,
-        optInAt: s.optIn === "confirmed" ? new Date() : null,
+        // Sample parents aren't real Telegram users, so nobody starts connected.
+        optInStatus: s.optIn === "opted_out" ? ("opted_out" as const) : ("pending" as const),
+        telegramCode: crypto.randomUUID().replace(/-/g, "").slice(0, 16),
       })),
     ),
     db.insert(batchStudents).values(sample.flatMap((s) => s.batchIds.map((b) => ({ batchId: idMap.get(b)!, studentId: s.newId })))),

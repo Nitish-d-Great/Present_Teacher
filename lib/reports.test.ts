@@ -26,6 +26,7 @@ const student = (id: string, addedOn = "2026-11-01"): ReportStudent => ({
   optIn: "confirmed",
   batchIds: ["m"],
   archived: false,
+  linkedParents: 1,
   addedOn,
 });
 const session = (date: string, events: AttendanceEvent[], status: Session["status"] = "ended"): Session => ({

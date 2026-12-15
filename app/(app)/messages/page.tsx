@@ -4,7 +4,7 @@ import { useStore } from "@/lib/store";
 import { formatClock, todayIST } from "@/lib/time";
 import { TEMPLATE_LABELS } from "@/lib/templates";
 import { Badge, Card, displayPhone } from "@/components/ui";
-import type { TemplateName } from "@/lib/types";
+import type { OutMessage, TemplateName } from "@/lib/types";
 
 const TONES: Record<TemplateName, "green" | "amber" | "red" | "slate" | "blue"> = {
   opt_in: "blue",
@@ -15,22 +15,31 @@ const TONES: Record<TemplateName, "green" | "amber" | "red" | "slate" | "blue"> 
   correction: "slate",
 };
 
+function DeliveryStatus({ m }: { m: OutMessage }) {
+  if (m.channel !== "telegram") return <span className="text-slate-400">Not sent (from before Telegram)</span>;
+  if (m.status === "sent" || m.status === "delivered" || m.status === "read") return <span className="font-medium text-emerald-700">✓ Sent</span>;
+  if (m.status === "failed") return <span className="font-medium text-rose-700" title={m.error ?? ""}>✕ Failed</span>;
+  return <span className="text-slate-500">Sending…</span>;
+}
+
 export default function MessagesPage() {
   const { data } = useStore();
   if (!data) return null;
   const today = todayIST();
-  const todayCount = data.messages.filter((m) => todayIST(new Date(m.at)) === today).length;
+  const todays = data.messages.filter((m) => todayIST(new Date(m.at)) === today);
+  const failed = todays.filter((m) => m.status === "failed").length;
 
   return (
     <div>
-      <h1 className="text-xl font-bold text-slate-900">WhatsApp messages</h1>
-      <p className="mb-1 text-sm text-slate-600">{todayCount} today</p>
-      <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-        WhatsApp isn&apos;t connected yet. These messages are saved exactly as parents will receive them, and will be sent once it is.
+      <h1 className="text-xl font-bold text-slate-900">Messages</h1>
+      <p className="mb-4 text-sm text-slate-600">
+        {todays.length} today{failed > 0 && <span className="text-rose-700"> · {failed} failed</span>} · sent to parents on Telegram
       </p>
 
       {data.messages.length === 0 && (
-        <Card className="text-center text-sm text-slate-600">No messages yet. Mark a student In to see one.</Card>
+        <Card className="text-center text-sm text-slate-600">
+          No messages yet. Connect a parent on Telegram (Students → tap a student), then mark that student In.
+        </Card>
       )}
 
       <ul className="space-y-3">
@@ -39,12 +48,16 @@ export default function MessagesPage() {
             <Card>
               <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-500">
                 <Badge tone={TONES[m.template]}>{TEMPLATE_LABELS[m.template]}</Badge>
-                <span>
-                  To {displayPhone(m.toPhone)} · {formatClock(m.at)}
+                <span className="truncate">
+                  To {m.to.startsWith("+") ? displayPhone(m.to) : m.to} · {formatClock(m.at)}
                   {todayIST(new Date(m.at)) !== today && ` · ${new Date(m.at).toLocaleDateString("en-IN")}`}
                 </span>
               </div>
-              <p className="rounded-xl rounded-tl-sm bg-[#dcf8c6] px-3 py-2 text-sm whitespace-pre-line text-slate-900">{m.text}</p>
+              <p className="rounded-xl rounded-tl-sm bg-sky-50 px-3 py-2 text-sm whitespace-pre-line text-slate-900">{m.text}</p>
+              <p className="mt-2 text-right text-xs">
+                <DeliveryStatus m={m} />
+              </p>
+              {m.status === "failed" && m.error && <p className="mt-1 text-xs text-rose-700">{m.error}</p>}
             </Card>
           </li>
         ))}

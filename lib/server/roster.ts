@@ -2,19 +2,11 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/lib/db";
-import { batches, batchStudents, centres, messages, students } from "@/db/schema";
-import { planParentMessages } from "@/lib/messaging";
+import { batches, batchStudents, parentLinks, students } from "@/db/schema";
 import { normalizeIndianMobile, planStudentImport, studentKey } from "@/lib/studentImport";
-import type { BatchInput, NewStudentInput, OptIn } from "@/lib/types";
-import { toCentre, toStudent } from "./data";
+import type { BatchInput, NewStudentInput, OptIn, ParentLinkInfo } from "@/lib/types";
 import { UserError } from "./accounts";
-import { messageRows } from "./attendance";
-
-async function centreOf(centreId: string) {
-  const [row] = await db.select().from(centres).where(eq(centres.id, centreId));
-  if (!row) throw new UserError("Centre not found");
-  return toCentre(row);
-}
+import { parentLinkUrl, telegramConfigured } from "./telegram";
 
 /** Keeps only batch ids that belong to this centre, so a crafted request can't link to another centre's batch. */
 async function ownBatchIds(centreId: string, ids: string[]): Promise<string[]> {
@@ -41,8 +33,7 @@ export async function addStudent(centreId: string, input: NewStudentInput): Prom
     if (!phone2) throw new UserError("Second number is not a valid mobile number");
   }
 
-  const [centre, sameNumber, batchIds] = await Promise.all([
-    centreOf(centreId),
+  const [sameNumber, batchIds] = await Promise.all([
     db
       .select()
       .from(students)
@@ -54,14 +45,12 @@ export async function addStudent(centreId: string, input: NewStudentInput): Prom
   }
 
   const id = crypto.randomUUID();
-  const row = { id, centreId, name, parentName: input.parentName.trim() || null, parentPhone: phone, parentPhone2: phone2 };
-  const planned = planParentMessages(centre, "opt_in", toStudent({ ...row, optInStatus: "pending" } as typeof students.$inferSelect), {});
+  const row = { id, centreId, name, parentName: input.parentName.trim() || null, parentPhone: phone, parentPhone2: phone2, telegramCode: newCode() };
   await runBatch([
     db.insert(students).values(row),
     ...(batchIds.length ? [db.insert(batchStudents).values(batchIds.map((batchId) => ({ batchId, studentId: id })))] : []),
-    ...(planned.length ? [db.insert(messages).values(messageRows(centreId, centre.language, planned))] : []),
   ]);
-  return { id, message: `${name} added. Opt-in message queued for parent` };
+  return { id, message: `${name} added. Share the Telegram link with the parent (Students → ${name})` };
 }
 
 /**
@@ -69,8 +58,7 @@ export async function addStudent(centreId: string, input: NewStudentInput): Prom
  * existing students (same name + parent number) are updated, new ones added, nobody deleted.
  */
 export async function importStudents(centreId: string, csv: string): Promise<string> {
-  const [centre, existingRows, batchRows] = await Promise.all([
-    centreOf(centreId),
+  const [existingRows, batchRows] = await Promise.all([
     db.select().from(students).where(and(eq(students.centreId, centreId), eq(students.archived, false))),
     db.select().from(batches).where(and(eq(batches.centreId, centreId), eq(batches.archived, false))),
   ]);
@@ -100,15 +88,19 @@ export async function importStudents(centreId: string, csv: string): Promise<str
   if (created.length) {
     queries.push(
       db.insert(students).values(
-        created.map((r) => ({ id: r.id, centreId, name: r.name, parentName: r.parentName, parentPhone: r.parentPhone, parentPhone2: r.parentPhone2 })),
+        created.map((r) => ({
+          id: r.id,
+          centreId,
+          name: r.name,
+          parentName: r.parentName,
+          parentPhone: r.parentPhone,
+          parentPhone2: r.parentPhone2,
+          telegramCode: newCode(),
+        })),
       ),
     );
     const links = created.flatMap((r) => toIds(r.batches).map((batchId) => ({ batchId, studentId: r.id })));
     if (links.length) queries.push(db.insert(batchStudents).values(links));
-    const planned = created.flatMap((r) =>
-      planParentMessages(centre, "opt_in", { id: r.id, name: r.name, parentPhone: r.parentPhone, parentPhone2: r.parentPhone2, optIn: "pending" }, {}),
-    );
-    if (planned.length) queries.push(db.insert(messages).values(messageRows(centreId, centre.language, planned)));
   }
 
   await runBatch(queries);
@@ -116,7 +108,52 @@ export async function importStudents(centreId: string, csv: string): Promise<str
   return `${created.length} added, ${plan.toUpdate.length} updated${skipped}`;
 }
 
-/** Stand-in for the parent's WhatsApp reply until the webhook is connected. */
+/** A random code for the parent's Telegram link (letters and digits, hard to guess). */
+function newCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+
+/** The student's Telegram link (created on first use) and which parents have connected. */
+export async function getParentLink(centreId: string, studentId: string): Promise<ParentLinkInfo> {
+  const [student] = await db.select().from(students).where(and(eq(students.id, studentId), eq(students.centreId, centreId)));
+  if (!student) throw new UserError("Student not found");
+  let code = student.telegramCode;
+  if (!code) {
+    code = newCode();
+    await db.update(students).set({ telegramCode: code }).where(eq(students.id, studentId));
+  }
+  const parents = await db.select().from(parentLinks).where(eq(parentLinks.studentId, studentId));
+  return {
+    url: telegramConfigured() ? parentLinkUrl(code) : null,
+    parents: parents.map((p) => ({ name: p.name, active: p.active, linkedAt: p.linkedAt.toISOString() })),
+  };
+}
+
+/** Makes a new link (the old one stops working), e.g. if it was shared with the wrong person. */
+export async function resetParentLink(centreId: string, studentId: string): Promise<string> {
+  const updated = await db
+    .update(students)
+    .set({ telegramCode: newCode() })
+    .where(and(eq(students.id, studentId), eq(students.centreId, centreId)))
+    .returning({ id: students.id });
+  if (!updated.length) throw new UserError("Student not found");
+  return "New link created. The old link no longer works";
+}
+
+/** Disconnects all of a student's parents (they stop getting messages until they tap the link again). */
+export async function disconnectParents(centreId: string, studentId: string): Promise<string> {
+  const [student] = await db.select({ id: students.id }).from(students).where(and(eq(students.id, studentId), eq(students.centreId, centreId)));
+  if (!student) throw new UserError("Student not found");
+  await db.batch([
+    db.update(parentLinks).set({ active: false }).where(eq(parentLinks.studentId, studentId)),
+    db.update(students).set({ optInStatus: "pending" }).where(eq(students.id, studentId)),
+  ]);
+  return "Parents disconnected";
+}
+
+/** Kept for the "no WhatsApp" status; parents themselves opt in and out on Telegram. */
 export async function setOptIn(centreId: string, studentId: string, optIn: OptIn): Promise<void> {
   await db
     .update(students)

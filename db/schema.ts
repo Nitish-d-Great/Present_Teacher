@@ -92,6 +92,7 @@ export const students = pgTable(
     parentPhone2: text("parent_phone_2"),
     optInStatus: optInEnum("opt_in_status").notNull().default("pending"),
     optInAt: timestamp("opt_in_at", { withTimezone: true }),
+    telegramCode: text("telegram_code").unique(), // used in the parent's t.me/<bot>?start=<code> link
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -144,16 +145,34 @@ export const messages = pgTable(
     studentId: uuid("student_id").references(() => students.id),
     template: text("template").notNull(),
     language: text("language").notNull(),
-    toPhone: text("to_phone").notNull(),
+    channel: text("channel").notNull().default("whatsapp"), // "telegram" | "whatsapp"
+    toPhone: text("to_phone"), // WhatsApp recipient
+    toChatId: text("to_chat_id"), // Telegram recipient
+    toLabel: text("to_label"), // who it went to, for the message log (e.g. parent's Telegram name)
     body: text("body").notNull(), // the exact text the parent receives
-    waMessageId: text("wa_message_id"),
+    providerMessageId: text("wa_message_id"), // id returned by Telegram/WhatsApp
     status: messageStatusEnum("status").notNull().default("queued"),
     error: text("error"),
     costInr: numeric("cost_inr", { precision: 8, scale: 3 }),
     attempts: integer("attempts").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("messages_wa_id_idx").on(t.waMessageId)],
+  (t) => [index("messages_wa_id_idx").on(t.providerMessageId), index("messages_status_idx").on(t.status)],
+);
+
+/** A parent's messaging account linked to a student (both parents can link to the same student). */
+export const parentLinks = pgTable(
+  "parent_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    studentId: uuid("student_id").notNull().references(() => students.id),
+    channel: text("channel").notNull().default("telegram"),
+    chatId: text("chat_id").notNull(),
+    name: text("name"), // the parent's name as shown on Telegram
+    active: boolean("active").notNull().default(true), // false after /stop
+    linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("parent_links_unique").on(t.studentId, t.channel, t.chatId), index("parent_links_chat_idx").on(t.chatId)],
 );
 
 /** Failed login counter per email/mobile, used to lock out password guessing. */

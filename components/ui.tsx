@@ -90,10 +90,10 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 
 export function optInBadge(status: "pending" | "confirmed" | "opted_out" | "no_whatsapp") {
   const map = {
-    confirmed: <Badge tone="green">Confirmed</Badge>,
-    pending: <Badge tone="amber">Opt-in pending</Badge>,
-    opted_out: <Badge tone="red">Opted out</Badge>,
-    no_whatsapp: <Badge tone="slate">Not on WhatsApp</Badge>,
+    confirmed: <Badge tone="green">Connected</Badge>,
+    pending: <Badge tone="amber">Not connected</Badge>,
+    opted_out: <Badge tone="red">Stopped</Badge>,
+    no_whatsapp: <Badge tone="slate">No messaging</Badge>,
   };
   return map[status];
 }

@@ -4,6 +4,7 @@
  * Everything the screens can ask the server to do. Each action checks the login session,
  * works only on the signed-in tutor's own centre, and returns a message plus the fresh state.
  */
+import { after } from "next/server";
 import { AuthError, CredentialsSignin } from "next-auth";
 import { auth, signIn, signOut } from "@/auth";
 import { loadAppState } from "@/lib/server/data";
@@ -11,8 +12,9 @@ import { centreHasBatches, createAccount, DEMO_EMAIL, DEMO_PASSWORD, ensureDemoA
 import * as attendance from "@/lib/server/attendance";
 import * as roster from "@/lib/server/roster";
 import { loadReport } from "@/lib/server/reports";
+import { deliverQueued } from "@/lib/server/delivery";
 import type { ReportData } from "@/lib/reports";
-import type { ActionResult, AppState, BatchInput, NewStudentInput, OptIn, SignupInput } from "@/lib/types";
+import type { ActionResult, AppState, BatchInput, NewStudentInput, OptIn, ParentLinkInfo, SignupInput } from "@/lib/types";
 
 type Ctx = { userId: string; centreId: string };
 
@@ -29,6 +31,8 @@ async function act(fn: (c: Ctx) => Promise<string | void | undefined>): Promise<
   if (!c) return EXPIRED;
   try {
     const toast = (await fn(c)) ?? undefined;
+    // Send any messages this action queued, after the response goes back (so taps stay fast).
+    after(() => deliverQueued({ centreId: c.centreId }).catch((e) => console.error("delivery failed", e)));
     return { toast, state: await loadAppState(c.userId, c.centreId) };
   } catch (e) {
     if (e instanceof UserError) return { error: e.message, state: await loadAppState(c.userId, c.centreId) };
@@ -112,7 +116,9 @@ export async function tickAction(): Promise<ActionResult | null> {
   const c = await currentUser();
   if (!c) return null;
   const n = await attendance.runNotArrived(c.centreId);
-  if (!n) return null;
+  // Also retries anything that failed to send earlier.
+  await deliverQueued({ centreId: c.centreId }).catch((e) => console.error("delivery failed", e));
+  if (!n) return { state: await loadAppState(c.userId, c.centreId) };
   return { toast: `Not arrived alert queued for ${n} parent${n === 1 ? "" : "s"}`, state: await loadAppState(c.userId, c.centreId) };
 }
 
@@ -127,7 +133,7 @@ export async function addStudentAction(input: NewStudentInput, markInBatchId?: s
     });
     if (!markInBatchId) return message;
     await attendance.markIn(centreId, userId, markInBatchId, id);
-    return `${input.name.trim()} added and marked In. Opt-in message queued for parent`;
+    return `${input.name.trim()} added and marked In. Share the Telegram link with the parent`;
   });
 }
 export async function importStudentsAction(csv: string) {
@@ -158,4 +164,25 @@ export async function getReportAction(month: string): Promise<{ data?: ReportDat
     console.error(e);
     return { error: "Couldn't load the report. Please try again." };
   }
+}
+
+// ---------- parents on Telegram ----------
+
+export async function getParentLinkAction(studentId: string): Promise<{ data?: ParentLinkInfo; error?: string }> {
+  const c = await currentUser();
+  if (!c) return { error: "Your login has expired. Please log in again." };
+  try {
+    return { data: await roster.getParentLink(c.centreId, studentId) };
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    throw e;
+  }
+}
+
+export async function resetParentLinkAction(studentId: string) {
+  return act(({ centreId }) => roster.resetParentLink(centreId, studentId));
+}
+
+export async function disconnectParentsAction(studentId: string) {
+  return act(({ centreId }) => roster.disconnectParents(centreId, studentId));
 }

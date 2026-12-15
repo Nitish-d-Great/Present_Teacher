@@ -51,5 +51,6 @@ export function sampleStudents(): Student[] {
     optIn,
     batchIds,
     archived: false,
+    linkedParents: 0,
   }));
 }

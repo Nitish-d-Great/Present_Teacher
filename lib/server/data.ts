@@ -1,7 +1,7 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { attendanceEvents, batches, batchStudents, centres, messages, sessions, students, users } from "@/db/schema";
+import { attendanceEvents, batches, batchStudents, centres, messages, parentLinks, sessions, students, users } from "@/db/schema";
 import { sessionKey } from "@/lib/attendance";
 import { todayIST } from "@/lib/time";
 import type { AppState, Batch, Centre, CentreData, Session, Student } from "@/lib/types";
@@ -30,7 +30,7 @@ export function toBatch(row: typeof batches.$inferSelect): Batch {
   };
 }
 
-export function toStudent(row: typeof students.$inferSelect, batchIds: string[] = []): Student {
+export function toStudent(row: typeof students.$inferSelect, batchIds: string[] = [], linkedParents = 0): Student {
   return {
     id: row.id,
     name: row.name,
@@ -40,13 +40,14 @@ export function toStudent(row: typeof students.$inferSelect, batchIds: string[] 
     optIn: row.optInStatus,
     batchIds,
     archived: row.archived,
+    linkedParents,
   };
 }
 
 /** Loads everything the screens need for one centre. Every query is filtered by centre. */
 export async function loadCentreData(centreId: string): Promise<CentreData> {
   const date = todayIST();
-  const [[centreRow], batchRows, studentRows, links, sessionRows, messageRows] = await Promise.all([
+  const [[centreRow], batchRows, studentRows, links, sessionRows, messageRows, linkCounts] = await Promise.all([
     db.select().from(centres).where(eq(centres.id, centreId)),
     db.select().from(batches).where(eq(batches.centreId, centreId)),
     db.select().from(students).where(eq(students.centreId, centreId)),
@@ -67,7 +68,14 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
       .where(eq(messages.centreId, centreId))
       .orderBy(desc(messages.createdAt))
       .limit(200),
+    db
+      .select({ studentId: parentLinks.studentId, n: sql<number>`count(*)::int` })
+      .from(parentLinks)
+      .innerJoin(students, eq(students.id, parentLinks.studentId))
+      .where(and(eq(students.centreId, centreId), eq(parentLinks.active, true)))
+      .groupBy(parentLinks.studentId),
   ]);
+  const linked = new Map(linkCounts.map((l) => [l.studentId, l.n]));
   if (!centreRow) throw new Error("Centre not found");
 
   const sessionIds = sessionRows.map((r) => r.s.id);
@@ -99,25 +107,32 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
   return {
     centre: toCentre(centreRow),
     batches: batchRows.map(toBatch),
-    students: studentRows.map((r) => toStudent(r, batchIdsByStudent.get(r.id))),
+    students: studentRows.map((r) => {
+      const s = toStudent(r, batchIdsByStudent.get(r.id), linked.get(r.id) ?? 0);
+      // "Confirmed" only means something if a parent is actually connected (old sample data may say otherwise).
+      return s.optIn === "confirmed" && s.linkedParents === 0 ? { ...s, optIn: "pending" as const } : s;
+    }),
     sessions: sessionMap,
     messages: messageRows.map(({ m, studentName }) => ({
       id: m.id,
       at: m.createdAt.toISOString(),
       template: m.template as CentreData["messages"][number]["template"],
       studentName: studentName ?? "",
-      toPhone: m.toPhone,
+      channel: m.channel,
+      to: m.toLabel ?? m.toPhone ?? m.toChatId ?? "",
       text: m.body,
       status: m.status,
+      error: m.error,
     })),
   };
 }
 
+/** Returns null (= show the login screen) if the login points to a user or centre that no longer exists. */
 export async function loadAppState(userId: string, centreId: string): Promise<AppState> {
-  const [[user], data] = await Promise.all([
-    db.select().from(users).where(eq(users.id, userId)),
-    loadCentreData(centreId),
-  ]);
-  if (!user) return null;
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user || user.centreId !== centreId) return null;
+  const [centre] = await db.select({ id: centres.id }).from(centres).where(eq(centres.id, centreId));
+  if (!centre) return null;
+  const data = await loadCentreData(centreId);
   return { account: { id: user.id, name: user.name ?? "", email: user.email, phone: user.phone }, data };
 }
