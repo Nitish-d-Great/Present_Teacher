@@ -1,0 +1,11 @@
+# Netlify settings. Secrets (DATABASE_URL, AUTH_SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME)
+# are set in the Netlify dashboard, never here. Netlify adds its Next.js support automatically.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"

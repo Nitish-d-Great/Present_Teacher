@@ -1,14 +1,12 @@
-import { timingSafeEqual } from "node:crypto";
 import { handleTelegramUpdate, type TelegramUpdate } from "@/lib/server/telegramUpdates";
+import { secretMatches, telegramWebhookSecret } from "@/lib/server/secrets";
 
 /**
- * Telegram calls this for every message a parent sends to the bot (once the app is online and the
- * webhook is registered with secret_token = TELEGRAM_WEBHOOK_SECRET). Anything without the secret is refused.
+ * Telegram calls this for every message a parent sends to the bot, once the app is hosted
+ * (the every-minute job registers it). Anything without the secret header is refused.
  */
 export async function POST(req: Request) {
-  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  const given = req.headers.get("x-telegram-bot-api-secret-token") ?? "";
-  if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
+  if (!secretMatches(req.headers.get("x-telegram-bot-api-secret-token"), telegramWebhookSecret())) {
     return new Response("Forbidden", { status: 403 });
   }
   try {
