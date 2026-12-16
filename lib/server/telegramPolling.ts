@@ -1,5 +1,6 @@
 import "server-only";
 import { tg } from "./telegram";
+import { getWebhookInfo } from "./telegramWebhook";
 import { handleTelegramUpdate, type TelegramUpdate } from "./telegramUpdates";
 import { deliverQueued } from "./delivery";
 import { runNotArrived } from "./attendance";
@@ -18,8 +19,18 @@ export function startTelegramPolling(): void {
 }
 
 async function loop() {
-  // Polling and a webhook can't both be active; while developing locally we use polling.
-  await tg("deleteWebhook", { drop_pending_updates: false }).catch((e) => console.error("[telegram] deleteWebhook:", e.message));
+  // Polling and a webhook can't both be active. If the hosted app has registered its webhook, leave it
+  // alone: the hosted app handles parents and alerts, and this machine just serves the screens.
+  // (To test bot changes locally while the app is hosted, use a separate test bot token.)
+  try {
+    const info = await getWebhookInfo();
+    if (info.url) {
+      console.log(`[telegram] the hosted app is handling the bot (${new URL(info.url).host}); not polling here`);
+      return;
+    }
+  } catch (e) {
+    console.error("[telegram] getWebhookInfo:", e instanceof Error ? e.message : e);
+  }
   console.log("[telegram] listening for parent messages (polling)");
   let offset = 0;
   for (;;) {

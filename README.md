@@ -6,16 +6,17 @@ The full product plan is in [docs/Coaching Attendance WhatsApp Alerts — MVP Pl
 
 ## Status
 
-The tutor screens run on a Neon Postgres database with server-side login. WhatsApp messages are saved as "queued" and shown in an in-app log; real sending comes next.
+The tutor screens run on a Neon Postgres database with server-side login. Parent alerts are sent on Telegram for testing; WhatsApp comes later.
 
 | Done | Not yet |
 | --- | --- |
 | Email or mobile + password login (30-day session, lockout after 5 wrong tries) | |
 | Today screen, one-tap marking, left early, undo, end/cancel class | Real WhatsApp sending (Meta Cloud API) |
 | Reports: by student and by class, monthly summary, Excel download, print/PDF | |
-| Students: add one, CSV import with re-upload rule | |
+| Students: add one, CSV import with re-upload rule, quick add while marking | |
 | Batches: create, edit, archive | Settings, admin panel, offline queue |
-| Message log in English and Hindi | Server-side "not arrived" scheduler |
+| Telegram alerts in English and Hindi, parent connect link and QR, /stop | |
+| "Not arrived" alerts and message retries, every minute | |
 
 ## Run it locally
 
@@ -45,6 +46,14 @@ Open http://localhost:3000 and tap **Try the demo** (creates a shared demo centr
 
 Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
 
+## Hosting (Netlify)
+
+`netlify.toml` holds the build settings. In the Netlify dashboard, set `DATABASE_URL`, `AUTH_SECRET`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`.
+
+When hosted, a scheduled function (`netlify/functions/cron.mts`) calls `/api/cron` every minute. That job sends due "Not arrived" alerts, retries queued messages and registers the Telegram webhook, so parent messages arrive at `/api/telegram/webhook`.
+
+On a local machine, the app asks Telegram for messages itself (polling), but only while no webhook is registered. Once the hosted app owns the bot, local runs leave it alone. To test bot changes locally after that, use a separate test bot token.
+
 ## Code layout
 
 ```
@@ -52,5 +61,6 @@ app/            screens: login, signup, today, session/[batchId], students, batc
 components/     shared UI pieces
 lib/            attendance rules, message templates, CSV import, IST time helpers, demo data store
 db/             database schema (Drizzle) and SQL migrations
+netlify/        scheduled function for hosting
 docs/           product plan
 ```
