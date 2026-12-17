@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AuthShell, PasswordToggle } from "@/components/AuthShell";
-import { Button, Card, ErrorText, Field } from "@/components/ui";
+import { Button, Card, CheckField, ErrorText, Field } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import type { Lang } from "@/lib/types";
 
 export default function SignupPage() {
   const { signup } = useStore();
-  const [form, setForm] = useState({ name: "", loginId: "", password: "", centreName: "", city: "", language: "both" as Lang });
+  const [form, setForm] = useState({ name: "", loginId: "", password: "", centreName: "", city: "", language: "both" as Lang, acceptTerms: false });
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -18,6 +18,7 @@ export default function SignupPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.acceptTerms) return setError("Please tick the box to agree to the Terms of Use and Privacy Policy");
     setBusy(true);
     setError(await signup(form));
     setBusy(false);
@@ -77,21 +78,22 @@ export default function SignupPage() {
             </div>
           </div>
 
+          <CheckField checked={form.acceptTerms} onChange={(acceptTerms) => setForm((f) => ({ ...f, acceptTerms }))}>
+            I agree to the{" "}
+            <Link href="/terms" target="_blank" className="font-medium text-emerald-700 underline">
+              Terms of Use
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" target="_blank" className="font-medium text-emerald-700 underline">
+              Privacy Policy
+            </Link>
+            , and I&apos;ll get parents&apos; permission before adding their details.
+          </CheckField>
+
           <ErrorText>{error}</ErrorText>
           <Button type="submit" disabled={busy} className="w-full">
             {busy ? "Creating…" : "Create account"}
           </Button>
-          <p className="text-center text-xs text-slate-500">
-            By creating an account you agree to the{" "}
-            <Link href="/terms" className="underline">
-              Terms of Use
-            </Link>{" "}
-            and{" "}
-            <Link href="/privacy" className="underline">
-              Privacy Policy
-            </Link>
-            .
-          </p>
         </form>
       </Card>
       <p className="mt-6 text-center text-sm text-slate-600">

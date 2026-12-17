@@ -67,6 +67,8 @@ export const users = pgTable("users", {
   totpSecret: text("totp_secret"), // admin only
   // Set when the owner removes a staff member: they can't log in any more, but their past marks keep their name.
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  // When this person ticked "I agree to the Terms of Use and Privacy Policy" (owners, at sign-up).
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check("users_email_or_phone", sql`${t.email} IS NOT NULL OR ${t.phone} IS NOT NULL`),
@@ -95,6 +97,9 @@ export const students = pgTable(
     optInStatus: optInEnum("opt_in_status").notNull().default("pending"),
     optInAt: timestamp("opt_in_at", { withTimezone: true }),
     telegramCode: text("telegram_code").unique(), // used in the parent's t.me/<bot>?start=<code> link
+    // When the centre confirmed it has the parents' permission to add this student, and who confirmed it.
+    permissionAt: timestamp("permission_at", { withTimezone: true }),
+    permissionBy: uuid("permission_by").references(() => users.id),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -172,6 +177,8 @@ export const parentLinks = pgTable(
     chatId: text("chat_id").notNull(),
     name: text("name"), // the parent's name as shown on Telegram
     active: boolean("active").notNull().default(true), // false after /stop
+    // When the parent tapped "I agree" in the bot. Null for parents who connected before the consent step existed.
+    consentAt: timestamp("consent_at", { withTimezone: true }),
     linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("parent_links_unique").on(t.studentId, t.channel, t.chatId), index("parent_links_chat_idx").on(t.chatId)],

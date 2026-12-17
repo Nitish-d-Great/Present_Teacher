@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useStore, type ImportPreview } from "@/lib/store";
 import { AddStudentForm } from "@/components/AddStudentForm";
 import { ParentConnect } from "@/components/ParentConnect";
-import { Badge, Button, Card, ErrorText, Sheet, displayPhone, optInBadge } from "@/components/ui";
+import { Badge, Button, Card, CheckField, ErrorText, Sheet, displayPhone, optInBadge } from "@/components/ui";
 import type { Student } from "@/lib/types";
 
 const SAMPLE_CSV = "Name,Parent Name,Parent Phone,Batches\nRohan Kumar,Anil Kumar,9876543210,Class 10 Maths\n";
@@ -142,6 +142,7 @@ function ImportForm({ onDone }: { onDone: () => void }) {
   const { previewImport, applyImport } = useStore();
   const [csv, setCsv] = useState("");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [permission, setPermission] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -211,11 +212,16 @@ function ImportForm({ onDone }: { onDone: () => void }) {
               These batch names don&apos;t match any batch and will be skipped: {preview.unknownBatches.join(", ")}
             </p>
           )}
+          {preview.toCreate.length > 0 && (
+            <CheckField checked={permission} onChange={setPermission}>
+              The parents of these students have agreed to the centre keeping their details and sending attendance updates.
+            </CheckField>
+          )}
           <Button
             className="w-full"
-            disabled={preview.toCreate.length + preview.toUpdate.length === 0}
+            disabled={preview.toCreate.length + preview.toUpdate.length === 0 || (preview.toCreate.length > 0 && !permission)}
             onClick={() => {
-              applyImport(csv);
+              applyImport(csv, permission);
               setPreview(null);
               setCsv("");
               onDone();

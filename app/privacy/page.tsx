@@ -47,6 +47,10 @@ export default function PrivacyPage() {
           went out.
         </li>
         <li>
+          <strong>Consent records:</strong> when a centre owner agreed to these terms, when a centre confirmed it has a parent&apos;s
+          permission to add a student (and who confirmed it), and when a parent agreed to receive alerts on Telegram.
+        </li>
+        <li>
           <strong>Security records:</strong> failed login attempts, used to stop password guessing.
         </li>
       </ul>
@@ -61,8 +65,10 @@ export default function PrivacyPage() {
 
       <h2>Children&apos;s information</h2>
       <p>
-        Most students are under 18. Their information is used only to tell their parents about attendance. Parents choose whether to
-        receive alerts by connecting on Telegram themselves, and can stop at any time. We don&apos;t track students or build profiles
+        Most students are under 18. Their information is used only to tell their parents about attendance. Before a student is added, the
+        centre confirms it has the parent&apos;s permission. Parents then choose whether to receive alerts themselves: when they open
+        the centre&apos;s link on Telegram, the bot explains what will be sent and what is kept, and connects them only after they tap
+        &quot;I agree&quot;. They can stop at any time. We don&apos;t track students or build profiles
         of them.
       </p>
 

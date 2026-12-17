@@ -220,7 +220,7 @@ export async function tickAction(): Promise<ActionResult | null> {
 /** Adds a student; with markInBatchId, also marks them In for today's class in that batch. */
 export async function addStudentAction(input: NewStudentInput, markInBatchId?: string) {
   return act(async ({ centreId, userId }) => {
-    const { id, message } = await roster.addStudent(centreId, {
+    const { id, message } = await roster.addStudent(centreId, userId, {
       ...input,
       batchIds: markInBatchId && !input.batchIds.includes(markInBatchId) ? [...input.batchIds, markInBatchId] : input.batchIds,
     });
@@ -229,8 +229,8 @@ export async function addStudentAction(input: NewStudentInput, markInBatchId?: s
     return `${input.name.trim()} added and marked In. Share the Telegram link with the parent`;
   });
 }
-export async function importStudentsAction(csv: string) {
-  return act(({ centreId }) => roster.importStudents(centreId, csv), { owner: true });
+export async function importStudentsAction(csv: string, parentPermission: boolean) {
+  return act(({ centreId, userId }) => roster.importStudents(centreId, userId, csv, parentPermission), { owner: true });
 }
 export async function setOptInAction(studentId: string, optIn: OptIn) {
   return act(({ centreId }) => roster.setOptIn(centreId, studentId, optIn), { owner: true });
