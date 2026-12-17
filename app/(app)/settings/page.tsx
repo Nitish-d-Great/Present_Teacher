@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { renderMessage } from "@/lib/templates";
@@ -140,6 +141,15 @@ export default function SettingsPage() {
     <div className="space-y-4">
       <CentreSettings />
       <AccountSettings />
+      <p className="pb-2 text-center text-xs text-slate-500">
+        <Link href="/terms" className="underline">
+          Terms of Use
+        </Link>{" "}
+        ·{" "}
+        <Link href="/privacy" className="underline">
+          Privacy Policy
+        </Link>
+      </p>
     </div>
   );
 }
