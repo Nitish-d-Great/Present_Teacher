@@ -47,7 +47,11 @@ export default function LoginPage() {
           <Button type="submit" disabled={busy} className="w-full">
             {busy ? "Logging in…" : "Log in"}
           </Button>
-          <p className="text-center text-xs text-slate-500">Forgot your password? Contact support to reset it.</p>
+          <p className="text-center text-sm">
+            <Link href="/forgot-password" className="font-medium text-emerald-700">
+              Forgot your password?
+            </Link>
+          </p>
         </form>
       </Card>
 
