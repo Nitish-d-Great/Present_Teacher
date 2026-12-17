@@ -1,6 +1,6 @@
 export type Lang = "en" | "hi" | "both";
 export type OptIn = "pending" | "confirmed" | "opted_out" | "no_whatsapp";
-export type AlertKey = "arrived" | "not_arrived" | "left_early" | "class_ended";
+export type AlertKey = "arrived" | "not_arrived" | "left_early" | "class_ended" | "class_cancelled";
 export type TemplateName = AlertKey | "opt_in" | "correction";
 
 /** The signed-in tutor, as the screens see it (never includes the password hash). */

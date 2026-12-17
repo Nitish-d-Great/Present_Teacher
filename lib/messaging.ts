@@ -32,6 +32,7 @@ const LABELS: Record<TemplateName, string> = {
   not_arrived: "Not arrived",
   left_early: "Left early",
   class_ended: "Class ended",
+  class_cancelled: "Class cancelled",
   correction: "Correction",
 };
 

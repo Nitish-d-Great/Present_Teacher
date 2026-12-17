@@ -30,6 +30,10 @@ const TEMPLATES: Record<TemplateName, { en: (v: TemplateVars) => string; hi: (v:
     en: (v) => `${v.centre}: ${v.subject} class ended at ${v.time}.`,
     hi: (v) => `${v.centre}: ${v.subject} की कक्षा ${v.time} बजे समाप्त हुई।`,
   },
+  class_cancelled: {
+    en: (v) => `${v.centre}: Today's ${v.subject} class (${v.start}) is cancelled.`,
+    hi: (v) => `${v.centre}: आज की ${v.subject} की कक्षा (${v.start}) रद्द कर दी गई है।`,
+  },
   correction: {
     en: (v) => `${v.centre}: Please ignore the earlier message about ${v.student}. It was sent by mistake.`,
     hi: (v) => `${v.centre}: ${v.student} के बारे में पिछला संदेश गलती से गया था, कृपया अनदेखा करें।`,
@@ -49,5 +53,6 @@ export const TEMPLATE_LABELS: Record<TemplateName, string> = {
   not_arrived: "Not arrived",
   left_early: "Left early",
   class_ended: "Class ended",
+  class_cancelled: "Class cancelled",
   correction: "Correction",
 };

@@ -233,7 +233,7 @@ export default function SessionPage() {
       </Sheet>
 
       <Sheet open={confirm === "cancel"} onClose={() => setConfirm(null)} title="Cancel today's class?">
-        <p className="mb-4 text-slate-700">No &quot;Not arrived&quot; alerts will go out for this batch today.</p>
+        <p className="mb-4 text-slate-700">Connected parents of every student in this batch will get a &quot;class cancelled&quot; message. No &quot;Not arrived&quot; alerts will go out today.</p>
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>
             Keep class
