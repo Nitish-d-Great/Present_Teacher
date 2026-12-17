@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useStore, type ImportPreview } from "@/lib/store";
 import { AddStudentForm } from "@/components/AddStudentForm";
@@ -46,6 +47,16 @@ export default function StudentsPage() {
           Import Excel/CSV
         </Button>
       </div>
+
+      {total > 0 && total > confirmed && (
+        <Link
+          href="/connect"
+          className="mb-4 flex min-h-12 items-center justify-between rounded-xl border border-sky-200 bg-sky-50 px-4 text-sm font-semibold text-sky-800 active:bg-sky-100"
+        >
+          <span>📲 Connect parents for a whole batch</span>
+          <span aria-hidden>→</span>
+        </Link>
+      )}
 
       {total > 0 && (
         <input

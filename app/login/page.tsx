@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AuthShell, PasswordToggle } from "@/components/AuthShell";
+import { LegalLinks } from "@/components/LegalPage";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
 import { useStore } from "@/lib/store";
 
@@ -22,7 +23,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell title="Present Teacher" subtitle="Attendance with instant WhatsApp alerts for parents">
+    <AuthShell title="Present Teacher" subtitle="Attendance with instant alerts for parents">
       <Card>
         <form onSubmit={onSubmit} className="space-y-4">
           <Field
@@ -47,7 +48,11 @@ export default function LoginPage() {
           <Button type="submit" disabled={busy} className="w-full">
             {busy ? "Logging in…" : "Log in"}
           </Button>
-          <p className="text-center text-xs text-slate-500">Forgot your password? Contact support to reset it.</p>
+          <p className="text-center text-sm">
+            <Link href="/forgot-password" className="font-medium text-emerald-700">
+              Forgot your password?
+            </Link>
+          </p>
         </form>
       </Card>
 
@@ -73,6 +78,7 @@ export default function LoginPage() {
           Try the demo (sample centre)
         </Button>
       </div>
+      <LegalLinks className="mt-8" />
     </AuthShell>
   );
 }

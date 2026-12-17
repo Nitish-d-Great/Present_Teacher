@@ -7,7 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as actions from "@/app/actions";
 import { planStudentImport, type ImportPlan } from "./studentImport";
-import type { ActionResult, AppState, BatchInput, NewStudentInput, OptIn, SignupInput } from "./types";
+import type { ActionResult, AppState, BatchInput, CentreSettingsInput, NewStudentInput, OptIn, SignupInput } from "./types";
 
 export type ImportPreview = ImportPlan & { unknownBatches: string[] };
 export type { NewStudentInput };
@@ -99,6 +99,18 @@ function useStoreValue() {
     [afterLogin],
   );
   const loginDemo = useCallback(async () => afterLogin(await actions.loginDemoAction()), [afterLogin]);
+  const resetPassword = useCallback(
+    async (token: string, password: string) => afterLogin(await actions.resetPasswordAction(token, password)),
+    [afterLogin],
+  );
+  const changePassword = useCallback(
+    (current: string, next: string) => formAction(() => actions.changePasswordAction(current, next)),
+    [formAction],
+  );
+  const changeEmail = useCallback(
+    (email: string, current: string) => formAction(() => actions.changeEmailAction(email, current)),
+    [formAction],
+  );
   const logout = useCallback(async () => {
     await actions.logoutAction();
     setState(null);
@@ -163,6 +175,10 @@ function useStoreValue() {
   const saveBatch = useCallback((input: BatchInput) => formAction(() => actions.saveBatchAction(input)), [formAction]);
   const archiveBatch = useCallback((id: string) => once(`archive:${id}`, () => actions.archiveBatchAction(id)), [once]);
 
+  // ----- settings -----
+
+  const saveSettings = useCallback((input: CentreSettingsInput) => formAction(() => actions.saveSettingsAction(input)), [formAction]);
+
   return {
     ready,
     account: state?.account ?? null,
@@ -188,6 +204,10 @@ function useStoreValue() {
     archiveStudent,
     saveBatch,
     archiveBatch,
+    saveSettings,
+    resetPassword,
+    changePassword,
+    changeEmail,
   };
 }
 

@@ -33,9 +33,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {account.name}
           </p>
         </div>
-        <button onClick={logout} className="ml-3 shrink-0 rounded-lg px-3 py-2 text-sm font-medium active:bg-emerald-700">
-          Log out
-        </button>
+        <div className="ml-3 flex shrink-0 items-center">
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            className={`rounded-lg px-3 py-2 text-sm font-medium active:bg-emerald-700 ${pathname.startsWith("/settings") ? "bg-emerald-700" : ""}`}
+          >
+            ⚙ Settings
+          </Link>
+          <button onClick={logout} className="rounded-lg px-3 py-2 text-sm font-medium active:bg-emerald-700">
+            Log out
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 px-4 pt-4 pb-28 print:p-0">{children}</main>
@@ -52,7 +61,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <nav className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-slate-200 bg-white">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {NAV.map((n) => {
-            const active = pathname.startsWith(n.href) || (n.href === "/today" && pathname.startsWith("/session"));
+            const active = pathname.startsWith(n.href) || (n.href === "/today" && pathname.startsWith("/session")) ||
+              (n.href === "/students" && pathname.startsWith("/connect"));
             return (
               <Link
                 key={n.href}
