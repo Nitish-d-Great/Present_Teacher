@@ -5,10 +5,22 @@
  * works only on the signed-in tutor's own centre, and returns a message plus the fresh state.
  */
 import { after } from "next/server";
+import { headers } from "next/headers";
 import { AuthError, CredentialsSignin } from "next-auth";
 import { auth, signIn, signOut } from "@/auth";
 import { loadAppState } from "@/lib/server/data";
-import { centreHasBatches, createAccount, DEMO_EMAIL, DEMO_PASSWORD, ensureDemoAccount, seedSampleData, UserError } from "@/lib/server/accounts";
+import {
+  centreHasBatches,
+  changeEmail,
+  changePassword,
+  createAccount,
+  DEMO_EMAIL,
+  DEMO_PASSWORD,
+  ensureDemoAccount,
+  seedSampleData,
+  UserError,
+} from "@/lib/server/accounts";
+import { checkResetToken, requestPasswordReset, resetPassword } from "@/lib/server/passwordReset";
 import * as attendance from "@/lib/server/attendance";
 import * as roster from "@/lib/server/roster";
 import { loadReport } from "@/lib/server/reports";
@@ -23,6 +35,7 @@ import type {
   ActionResult,
   AppState,
   BatchInput,
+  BatchParentLinks,
   CentreSettingsInput,
   NewStudentInput,
   OptIn,
@@ -109,6 +122,56 @@ export async function signupAction(input: SignupInput): Promise<ActionResult> {
 export async function loginDemoAction(): Promise<ActionResult> {
   await ensureDemoAccount();
   return signInAndLoad(DEMO_EMAIL, DEMO_PASSWORD);
+}
+
+// ---------- forgotten and changed passwords ----------
+
+/**
+ * The address reset links point to. Uses the configured site address when hosted (APP_URL, or URL which
+ * Netlify sets), never the request's own headers, so a forged request can't make the email link elsewhere.
+ */
+async function siteUrl(): Promise<string> {
+  const configured = process.env.APP_URL || process.env.URL;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "development") {
+    const h = await headers();
+    return h.get("origin") ?? `http://${h.get("host")}`;
+  }
+  throw new Error("APP_URL is not set");
+}
+
+export async function requestPasswordResetAction(email: string): Promise<ActionResult> {
+  try {
+    await requestPasswordReset(email, await siteUrl());
+    return {};
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    console.error("[password reset]", e);
+    return { error: "Couldn't send the email. Please try again in a few minutes." };
+  }
+}
+
+export async function checkResetTokenAction(token: string): Promise<boolean> {
+  return !!(await checkResetToken(token));
+}
+
+/** Sets the new password, then logs straight in with it. */
+export async function resetPasswordAction(token: string, password: string): Promise<ActionResult> {
+  let loginId: string;
+  try {
+    loginId = await resetPassword(token, password);
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    throw e;
+  }
+  return signInAndLoad(loginId, password);
+}
+
+export async function changePasswordAction(currentPassword: string, newPassword: string) {
+  return act(({ userId }) => changePassword(userId, currentPassword, newPassword));
+}
+export async function changeEmailAction(email: string, currentPassword: string) {
+  return act(({ userId }) => changeEmail(userId, email, currentPassword));
 }
 
 export async function logoutAction(): Promise<void> {
@@ -227,6 +290,17 @@ export async function getParentLinkAction(studentId: string): Promise<{ data?: P
   if (!c) return { error: "Your login has expired. Please log in again." };
   try {
     return { data: await roster.getParentLink(c.centreId, studentId) };
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    throw e;
+  }
+}
+
+export async function getBatchParentLinksAction(batchId: string): Promise<{ data?: BatchParentLinks; error?: string }> {
+  const c = await currentUser();
+  if (!c) return { error: "Your login has expired. Please log in again." };
+  try {
+    return { data: await roster.getBatchParentLinks(c.centreId, batchId) };
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
     throw e;

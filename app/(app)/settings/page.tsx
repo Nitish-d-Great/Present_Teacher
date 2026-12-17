@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { renderMessage } from "@/lib/templates";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
 import { StaffSettings } from "@/components/StaffSettings";
+import { AccountSettings } from "@/components/AccountSettings";
 import { NOT_ARRIVED_DELAYS, type AlertKey, type CentreSettingsInput, type Lang } from "@/lib/types";
 
 const LANGUAGES: { value: Lang; label: string }[] = [
@@ -140,8 +142,18 @@ export default function SettingsPage() {
   const { isOwner } = useStore();
   return (
     <div className="space-y-4">
-      <CentreSettings />
+      {isOwner && <CentreSettings />}
       {isOwner && <StaffSettings />}
+      <AccountSettings />
+      <p className="pb-2 text-center text-xs text-slate-500">
+        <Link href="/terms" className="underline">
+          Terms of Use
+        </Link>{" "}
+        ·{" "}
+        <Link href="/privacy" className="underline">
+          Privacy Policy
+        </Link>
+      </p>
     </div>
   );
 }

@@ -14,7 +14,7 @@ const NAV = [
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { ready, account, data, toast, logout, isOwner } = useStore();
+  const { ready, account, data, toast, logout } = useStore();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -35,7 +35,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </p>
         </div>
         <div className="ml-3 flex shrink-0 items-center">
-          {isOwner && (
           <Link
             href="/settings"
             aria-label="Settings"
@@ -43,7 +42,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           >
             ⚙ Settings
           </Link>
-          )}
           <button onClick={logout} className="rounded-lg px-3 py-2 text-sm font-medium active:bg-emerald-700">
             Log out
           </button>
@@ -64,7 +62,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <nav className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-slate-200 bg-white">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {NAV.map((n) => {
-            const active = pathname.startsWith(n.href) || (n.href === "/today" && pathname.startsWith("/session"));
+            const active = pathname.startsWith(n.href) || (n.href === "/today" && pathname.startsWith("/session")) ||
+              (n.href === "/students" && pathname.startsWith("/connect"));
             return (
               <Link
                 key={n.href}

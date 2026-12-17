@@ -241,3 +241,39 @@ export async function centreHasBatches(centreId: string): Promise<boolean> {
   return (row?.n ?? 0) > 0;
 }
 
+
+async function ownAccount(userId: string, currentPassword: string) {
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user) throw new UserError("Account not found");
+  if (user.email === DEMO_EMAIL) throw new UserError("The demo account can't be changed. Create your own centre to try this.");
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) throw new UserError("Your current password is wrong");
+  return user;
+}
+
+/** Changes your own password (needs the current one). */
+export async function changePassword(userId: string, currentPassword: string, newPassword: string): Promise<string> {
+  const pw = passwordProblem(newPassword);
+  if (pw) throw new UserError(pw);
+  const user = await ownAccount(userId, currentPassword);
+  await db.update(users).set({ passwordHash: await bcrypt.hash(newPassword, 10) }).where(eq(users.id, user.id));
+  return "Password changed";
+}
+
+/** Adds or changes your login email, so you can reset a forgotten password by email. Needs your password. */
+export async function changeEmail(userId: string, rawEmail: string, currentPassword: string): Promise<string> {
+  const id = parseLoginId(rawEmail);
+  if (!id || id.kind !== "email") throw new UserError("Enter a valid email address");
+  const user = await ownAccount(userId, currentPassword);
+  if (user.email === id.value) return "Email saved";
+  const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, id.value));
+  if (taken) throw new UserError("This email already has a Present Teacher account");
+  try {
+    await db.update(users).set({ email: id.value }).where(eq(users.id, user.id));
+  } catch (e) {
+    if (String((e as { cause?: { code?: string } })?.cause?.code ?? (e as { code?: string })?.code) === "23505") {
+      throw new UserError("This email already has a Present Teacher account");
+    }
+    throw e;
+  }
+  return "Email saved. You can now log in with it too";
+}

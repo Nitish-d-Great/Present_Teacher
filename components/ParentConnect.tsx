@@ -6,6 +6,7 @@ import { getParentLinkAction } from "@/app/actions";
 import { useStore } from "@/lib/store";
 import type { ParentLinkInfo, Student } from "@/lib/types";
 import { Button } from "@/components/ui";
+import { parentInvite, whatsappLink } from "@/lib/parentInvite";
 
 /**
  * Helps the tutor connect a student's parent on Telegram: a personal link (send it on WhatsApp,
@@ -43,10 +44,7 @@ export function ParentConnect({ student, centreName }: { student: Student; centr
   if (!info.url) return <p className="text-sm text-amber-800">Telegram isn&apos;t set up on the server yet (TELEGRAM_BOT_TOKEN).</p>;
 
   const active = info.parents.filter((p) => p.active);
-  const invite =
-    `Namaste${student.parentName ? ` ${student.parentName}` : ""}! ${centreName} will send ${student.name}'s attendance updates ` +
-    `(arrived, not arrived, left early, class ended) on Telegram. Tap this link and press START to connect: ${info.url}`;
-  const waNumber = student.parentPhone.replace(/^\+/, "");
+  const invite = parentInvite({ parentName: student.parentName, studentName: student.name, centreName, url: info.url });
 
   async function copy() {
     try {
@@ -74,7 +72,7 @@ export function ParentConnect({ student, centreName }: { student: Student; centr
       </div>
 
       <a
-        href={`https://wa.me/${waNumber}?text=${encodeURIComponent(invite)}`}
+        href={whatsappLink(student.parentPhone, invite)}
         target="_blank"
         rel="noopener noreferrer"
         className="flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-600 px-4 text-base font-semibold text-white active:bg-emerald-700"
