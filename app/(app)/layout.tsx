@@ -61,7 +61,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <nav className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-slate-200 bg-white">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {NAV.map((n) => {
-            const active = pathname.startsWith(n.href) || (n.href === "/today" && pathname.startsWith("/session"));
+            const active = pathname.startsWith(n.href) || (n.href === "/today" && pathname.startsWith("/session")) ||
+              (n.href === "/students" && pathname.startsWith("/connect"));
             return (
               <Link
                 key={n.href}

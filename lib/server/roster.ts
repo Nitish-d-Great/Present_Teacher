@@ -4,7 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/lib/db";
 import { batches, batchStudents, parentLinks, students } from "@/db/schema";
 import { normalizeIndianMobile, planStudentImport, studentKey } from "@/lib/studentImport";
-import type { BatchInput, NewStudentInput, OptIn, ParentLinkInfo } from "@/lib/types";
+import type { BatchInput, BatchParentLinks, NewStudentInput, OptIn, ParentLinkInfo } from "@/lib/types";
 import { UserError } from "./accounts";
 import { parentLinkUrl, telegramConfigured } from "./telegram";
 
@@ -113,6 +113,23 @@ function newCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+
+/** Personal Telegram links for every student in a batch, creating any that are missing. */
+export async function getBatchParentLinks(centreId: string, batchId: string): Promise<BatchParentLinks> {
+  const [batch] = await db.select({ id: batches.id }).from(batches).where(and(eq(batches.id, batchId), eq(batches.centreId, centreId)));
+  if (!batch) throw new UserError("Batch not found");
+  const rows = await db
+    .select({ id: students.id, code: students.telegramCode })
+    .from(batchStudents)
+    .innerJoin(students, eq(students.id, batchStudents.studentId))
+    .where(and(eq(batchStudents.batchId, batchId), eq(students.archived, false)));
+  const missing = rows.filter((r) => !r.code).map((r) => ({ ...r, code: newCode() }));
+  if (missing.length) await runBatch(missing.map((r) => db.update(students).set({ telegramCode: r.code }).where(eq(students.id, r.id))));
+  const codes = new Map([...rows, ...missing].filter((r) => r.code).map((r) => [r.id, r.code!]));
+  const links: Record<string, string> = {};
+  if (telegramConfigured()) for (const [id, code] of codes) links[id] = parentLinkUrl(code);
+  return { batchId, links };
 }
 
 /** The student's Telegram link (created on first use) and which parents have connected. */
