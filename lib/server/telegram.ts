@@ -29,10 +29,21 @@ export async function tg<T>(method: string, body: Record<string, unknown> = {}, 
   return json.result;
 }
 
-export async function sendTelegram(chatId: string, text: string): Promise<string> {
-  const msg = await tg<{ message_id: number }>("sendMessage", { chat_id: chatId, text, link_preview_options: { is_disabled: true } });
+export type InlineButton = { text: string; callback_data: string };
+
+/** Sends a message; with buttons, shows them under it (one row). */
+export async function sendTelegram(chatId: string, text: string, buttons?: InlineButton[]): Promise<string> {
+  const msg = await tg<{ message_id: number }>("sendMessage", {
+    chat_id: chatId,
+    text,
+    link_preview_options: { is_disabled: true },
+    ...(buttons ? { reply_markup: { inline_keyboard: [buttons] } } : {}),
+  });
   return String(msg.message_id);
 }
+
+/** The kinds of updates the bot listens for: parent messages, and taps on the "I agree" buttons. */
+export const BOT_UPDATES = ["message", "callback_query"];
 
 /** The link a parent taps to connect: opens the bot and sends /start <code>. */
 export function parentLinkUrl(code: string): string {

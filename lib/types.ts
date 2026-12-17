@@ -108,6 +108,8 @@ export type NewStudentInput = {
   parentPhone: string;
   parentPhone2: string;
   batchIds: string[];
+  /** The person adding confirms the centre has the parents' permission. */
+  parentPermission: boolean;
 };
 
 /** What the owner can change on the Settings screen. */
@@ -124,6 +126,8 @@ export type SignupInput = {
   centreName: string;
   city: string;
   language: Lang;
+  /** Ticked "I agree to the Terms of Use and Privacy Policy". */
+  acceptTerms: boolean;
 };
 
 /** What every server action returns: a message to show, and the fresh state. */

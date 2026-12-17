@@ -30,6 +30,7 @@ export async function createAccount(input: SignupInput): Promise<SessionUser> {
   const pw = passwordProblem(input.password);
   if (pw) throw new UserError(pw);
   if (!input.centreName.trim()) throw new UserError("Enter your coaching centre's name");
+  if (input.acceptTerms !== true) throw new UserError("Please tick the box to agree to the Terms of Use and Privacy Policy");
 
   const taken = await db
     .select({ id: users.id })
@@ -60,6 +61,7 @@ export async function createAccount(input: SignupInput): Promise<SessionUser> {
         phone: id.kind === "phone" ? id.value : null,
         passwordHash,
         role: "owner",
+        termsAcceptedAt: new Date(),
       }),
     ]);
   } catch (e) {
@@ -152,6 +154,7 @@ export async function ensureDemoAccount(): Promise<void> {
     centreName: "Sharma Classes",
     city: "Kanpur",
     language: "both",
+    acceptTerms: true,
   });
   await seedSampleData(user.centreId);
   await ensureDemoHistory(user.centreId);

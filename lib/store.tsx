@@ -164,7 +164,10 @@ function useStoreValue() {
   );
 
   // The server re-checks the file itself; the preview is only for showing the tutor what will happen.
-  const applyImport = useCallback((csv: string) => once("import", () => actions.importStudentsAction(csv)), [once]);
+  const applyImport = useCallback(
+    (csv: string, parentPermission: boolean) => once("import", () => actions.importStudentsAction(csv, parentPermission)),
+    [once],
+  );
   const setOptIn = useCallback((id: string, optIn: OptIn) => once(`optin:${id}`, () => actions.setOptInAction(id, optIn)), [once]);
   const resetParentLink = useCallback((id: string) => once(`link:${id}`, () => actions.resetParentLinkAction(id)), [once]);
   const disconnectParents = useCallback((id: string) => once(`link:${id}`, () => actions.disconnectParentsAction(id)), [once]);
