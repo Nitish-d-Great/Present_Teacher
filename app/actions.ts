@@ -12,9 +12,10 @@ import { centreHasBatches, createAccount, DEMO_EMAIL, DEMO_PASSWORD, ensureDemoA
 import * as attendance from "@/lib/server/attendance";
 import * as roster from "@/lib/server/roster";
 import { loadReport } from "@/lib/server/reports";
+import { saveCentreSettings } from "@/lib/server/settings";
 import { deliverQueued } from "@/lib/server/delivery";
 import type { ReportData } from "@/lib/reports";
-import type { ActionResult, AppState, BatchInput, NewStudentInput, OptIn, ParentLinkInfo, SignupInput } from "@/lib/types";
+import type { ActionResult, AppState, BatchInput, CentreSettingsInput, NewStudentInput, OptIn, ParentLinkInfo, SignupInput } from "@/lib/types";
 
 type Ctx = { userId: string; centreId: string };
 
@@ -150,6 +151,12 @@ export async function saveBatchAction(input: BatchInput) {
 }
 export async function archiveBatchAction(batchId: string) {
   return act(({ centreId }) => roster.archiveBatch(centreId, batchId));
+}
+
+// ---------- settings ----------
+
+export async function saveSettingsAction(input: CentreSettingsInput) {
+  return act(({ centreId }) => saveCentreSettings(centreId, input));
 }
 
 // ---------- reports ----------

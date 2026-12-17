@@ -95,6 +95,11 @@ export type NewStudentInput = {
   batchIds: string[];
 };
 
+/** What the owner can change on the Settings screen. */
+export type CentreSettingsInput = Pick<Centre, "name" | "city" | "language" | "notArrivedDelayMin" | "alerts">;
+
+export const NOT_ARRIVED_DELAYS = [5, 10, 15, 20, 30] as const;
+
 export type BatchInput = Omit<Batch, "id" | "archived"> & { id?: string };
 
 export type SignupInput = {
