@@ -31,6 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <p className="truncate text-lg font-bold">{data.centre.name}</p>
           <p className="truncate text-xs text-emerald-100">
             {account.name}
+            {account.role === "tutor" && " · Tutor"}
           </p>
         </div>
         <div className="ml-3 flex shrink-0 items-center">

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { renderMessage } from "@/lib/templates";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
+import { StaffSettings } from "@/components/StaffSettings";
 import { AccountSettings } from "@/components/AccountSettings";
 import { NOT_ARRIVED_DELAYS, type AlertKey, type CentreSettingsInput, type Lang } from "@/lib/types";
 
@@ -64,13 +65,14 @@ function Choice<T extends string | number>({
 }
 
 function CentreSettings() {
-  const { data, saveSettings } = useStore();
+  const { data, saveSettings, isOwner } = useStore();
   const [form, setForm] = useState<CentreSettingsInput | null>(() =>
     data ? { name: data.centre.name, city: data.centre.city, language: data.centre.language, notArrivedDelayMin: data.centre.notArrivedDelayMin, alerts: { ...data.centre.alerts } } : null,
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (!data || !form) return null;
+  if (!isOwner) return <p className="text-slate-600">Only the centre owner can change settings.</p>;
 
   const preview = renderMessage("arrived", form.language, { centre: form.name || "Your centre", student: "Aarav", subject: "Maths", time: "4:05 PM" });
 
@@ -137,9 +139,11 @@ function CentreSettings() {
 }
 
 export default function SettingsPage() {
+  const { isOwner } = useStore();
   return (
     <div className="space-y-4">
-      <CentreSettings />
+      {isOwner && <CentreSettings />}
+      {isOwner && <StaffSettings />}
       <AccountSettings />
       <p className="pb-2 text-center text-xs text-slate-500">
         <Link href="/terms" className="underline">

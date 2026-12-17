@@ -4,12 +4,19 @@ export type AlertKey = "arrived" | "not_arrived" | "left_early" | "class_ended" 
 export type TemplateName = AlertKey | "opt_in" | "correction";
 
 /** The signed-in tutor, as the screens see it (never includes the password hash). */
+export type Role = "owner" | "tutor";
+
 export type ClientAccount = {
   id: string;
   name: string;
   email: string | null;
   phone: string | null;
+  role: Role;
 };
+
+/** Someone who can log in to a centre, as the owner's Staff list shows them. */
+export type StaffMember = { id: string; name: string; email: string | null; phone: string | null; role: Role };
+export type StaffInput = { name: string; loginId: string; password: string };
 
 export type Centre = {
   name: string;
@@ -47,6 +54,7 @@ export type AttendanceEvent = {
   type: "in" | "out_early" | "undo";
   at: string; // ISO time
   messageSent: boolean;
+  by?: string | null; // id of the staff member who made the mark
 };
 
 export type Session = {
@@ -89,6 +97,7 @@ export type CentreData = {
   students: Student[];
   sessions: Record<string, Session>; // key: `${batchId}:${date}`
   messages: OutMessage[];
+  staffNames: Record<string, string>; // user id → name, to show who made each mark (includes removed staff)
 };
 
 export type AppState = { account: ClientAccount; data: CentreData } | null;

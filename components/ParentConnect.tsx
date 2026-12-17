@@ -13,7 +13,7 @@ import { parentInvite, whatsappLink } from "@/lib/parentInvite";
  * copy it, or show the QR code). When the parent taps it and presses Start, they're connected.
  */
 export function ParentConnect({ student, centreName }: { student: Student; centreName: string }) {
-  const { resetParentLink, disconnectParents, refresh } = useStore();
+  const { resetParentLink, disconnectParents, refresh, isOwner } = useStore();
   const [info, setInfo] = useState<ParentLinkInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
@@ -98,6 +98,7 @@ export function ParentConnect({ student, centreName }: { student: Student; centr
         {info.url}
       </a>
 
+      {isOwner && (
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         <button
           className="font-medium text-slate-600 underline"
@@ -122,6 +123,7 @@ export function ParentConnect({ student, centreName }: { student: Student; centr
           </button>
         )}
       </div>
+      )}
     </div>
   );
 }

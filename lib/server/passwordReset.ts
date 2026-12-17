@@ -41,7 +41,7 @@ export async function checkResetToken(token: string) {
   if (typeof data.u !== "string" || typeof data.e !== "number" || data.e < Date.now()) return null;
   if (!/^[0-9a-f-]{36}$/.test(data.u)) return null;
   const [user] = await db.select().from(users).where(eq(users.id, data.u));
-  if (!user || !user.centreId) return null;
+  if (!user || !user.centreId || user.disabledAt) return null;
   const expected = Buffer.from(sign(payload, user.passwordHash));
   const given = Buffer.from(sig);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
@@ -82,7 +82,7 @@ export async function requestPasswordReset(rawEmail: string, siteUrl: string): P
   if (id.value === DEMO_EMAIL || (await tooManyRequests(id.value))) return;
 
   const [user] = await db.select().from(users).where(eq(users.email, id.value));
-  if (!user || !user.centreId) return;
+  if (!user || !user.centreId || user.disabledAt) return;
 
   const link = `${siteUrl.replace(/\/$/, "")}/reset-password?token=${makeResetToken(user.id, user.passwordHash)}`;
   if (!emailConfigured()) {

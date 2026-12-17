@@ -88,7 +88,7 @@ export async function verifyLogin(loginId: string, password: string): Promise<Se
     .where(id.kind === "email" ? eq(users.email, id.value) : eq(users.phone, id.value));
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
 
-  if (!ok || !user || !user.centreId) {
+  if (!ok || !user || !user.centreId || user.disabledAt) {
     const failures = (attempt?.lockedUntil ? 0 : (attempt?.failures ?? 0)) + 1;
     const lock = failures >= MAX_FAILURES;
     await db
