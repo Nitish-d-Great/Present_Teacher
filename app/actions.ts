@@ -27,7 +27,7 @@ import { loadReport } from "@/lib/server/reports";
 import { saveCentreSettings } from "@/lib/server/settings";
 import { deliverQueued } from "@/lib/server/delivery";
 import type { ReportData } from "@/lib/reports";
-import type { ActionResult, AppState, BatchInput, CentreSettingsInput, NewStudentInput, OptIn, ParentLinkInfo, SignupInput } from "@/lib/types";
+import type { ActionResult, AppState, BatchInput, BatchParentLinks, CentreSettingsInput, NewStudentInput, OptIn, ParentLinkInfo, SignupInput } from "@/lib/types";
 
 type Ctx = { userId: string; centreId: string };
 
@@ -242,6 +242,17 @@ export async function getParentLinkAction(studentId: string): Promise<{ data?: P
   if (!c) return { error: "Your login has expired. Please log in again." };
   try {
     return { data: await roster.getParentLink(c.centreId, studentId) };
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    throw e;
+  }
+}
+
+export async function getBatchParentLinksAction(batchId: string): Promise<{ data?: BatchParentLinks; error?: string }> {
+  const c = await currentUser();
+  if (!c) return { error: "Your login has expired. Please log in again." };
+  try {
+    return { data: await roster.getBatchParentLinks(c.centreId, batchId) };
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
     throw e;

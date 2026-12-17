@@ -76,6 +76,12 @@ export type ParentLinkInfo = {
   parents: { name: string | null; active: boolean; linkedAt: string }[];
 };
 
+/** Each student's personal Telegram link for a batch, for connecting a whole class at once. */
+export type BatchParentLinks = {
+  batchId: string;
+  links: Record<string, string>; // student id → link (empty when Telegram isn't set up)
+};
+
 /** Everything that belongs to one coaching centre (today's sessions and recent messages only). */
 export type CentreData = {
   centre: Centre;
