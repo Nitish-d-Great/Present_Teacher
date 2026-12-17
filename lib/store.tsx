@@ -7,7 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as actions from "@/app/actions";
 import { planStudentImport, type ImportPlan } from "./studentImport";
-import type { ActionResult, AppState, BatchInput, CentreSettingsInput, NewStudentInput, OptIn, SignupInput } from "./types";
+import type { ActionResult, AppState, BatchInput, CentreSettingsInput, NewStudentInput, OptIn, SignupInput, StaffInput } from "./types";
 
 export type ImportPreview = ImportPlan & { unknownBatches: string[] };
 export type { NewStudentInput };
@@ -167,6 +167,15 @@ function useStoreValue() {
 
   const saveSettings = useCallback((input: CentreSettingsInput) => formAction(() => actions.saveSettingsAction(input)), [formAction]);
 
+  // ----- staff (owner only) -----
+
+  const addTutor = useCallback((input: StaffInput) => formAction(() => actions.addTutorAction(input)), [formAction]);
+  const resetTutorPassword = useCallback(
+    (id: string, password: string) => formAction(() => actions.resetTutorPasswordAction(id, password)),
+    [formAction],
+  );
+  const removeTutor = useCallback((id: string) => formAction(() => actions.removeTutorAction(id)), [formAction]);
+
   return {
     ready,
     account: state?.account ?? null,
@@ -193,6 +202,10 @@ function useStoreValue() {
     saveBatch,
     archiveBatch,
     saveSettings,
+    addTutor,
+    resetTutorPassword,
+    removeTutor,
+    isOwner: state?.account.role === "owner",
   };
 }
 

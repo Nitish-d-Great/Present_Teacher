@@ -13,7 +13,7 @@ import type { Student } from "@/lib/types";
 
 export default function SessionPage() {
   const { batchId } = useParams<{ batchId: string }>();
-  const { data, markIn, markOutEarly, undo, endClass, cancelClass, addStudent } = useStore();
+  const { data, account, markIn, markOutEarly, undo, endClass, cancelClass, addStudent } = useStore();
   const now = useNow(15_000);
   const [selected, setSelected] = useState<Student | null>(null);
   const [confirm, setConfirm] = useState<"end" | "cancel" | null>(null);
@@ -136,6 +136,7 @@ export default function SessionPage() {
                       {m.status === "in" && `In at ${formatClock(m.event!.at)}`}
                       {m.status === "out_early" && `Left early at ${formatClock(m.event!.at)}`}
                       {m.status === "none" && "Not marked"}
+                      {m.event?.by && m.event.by !== account?.id && data.staffNames[m.event.by] && ` · by ${data.staffNames[m.event.by]}`}
                     </span>
                   </span>
                   {s.optIn !== "confirmed" && <Badge tone="amber">No alerts</Badge>}

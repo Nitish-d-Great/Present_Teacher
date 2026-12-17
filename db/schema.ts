@@ -65,6 +65,8 @@ export const users = pgTable("users", {
   name: text("name"),
   role: roleEnum("role").notNull().default("owner"),
   totpSecret: text("totp_secret"), // admin only
+  // Set when the owner removes a staff member: they can't log in any more, but their past marks keep their name.
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check("users_email_or_phone", sql`${t.email} IS NOT NULL OR ${t.phone} IS NOT NULL`),

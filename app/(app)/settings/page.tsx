@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { renderMessage } from "@/lib/templates";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
+import { StaffSettings } from "@/components/StaffSettings";
 import { NOT_ARRIVED_DELAYS, type AlertKey, type CentreSettingsInput, type Lang } from "@/lib/types";
 
 const LANGUAGES: { value: Lang; label: string }[] = [
@@ -61,14 +62,15 @@ function Choice<T extends string | number>({
   );
 }
 
-export default function SettingsPage() {
-  const { data, saveSettings } = useStore();
+function CentreSettings() {
+  const { data, saveSettings, isOwner } = useStore();
   const [form, setForm] = useState<CentreSettingsInput | null>(() =>
     data ? { name: data.centre.name, city: data.centre.city, language: data.centre.language, notArrivedDelayMin: data.centre.notArrivedDelayMin, alerts: { ...data.centre.alerts } } : null,
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (!data || !form) return null;
+  if (!isOwner) return <p className="text-slate-600">Only the centre owner can change settings.</p>;
 
   const preview = renderMessage("arrived", form.language, { centre: form.name || "Your centre", student: "Aarav", subject: "Maths", time: "4:05 PM" });
 
@@ -131,5 +133,15 @@ export default function SettingsPage() {
         {saving ? "Saving…" : "Save settings"}
       </Button>
     </form>
+  );
+}
+
+export default function SettingsPage() {
+  const { isOwner } = useStore();
+  return (
+    <div className="space-y-4">
+      <CentreSettings />
+      {isOwner && <StaffSettings />}
+    </div>
   );
 }

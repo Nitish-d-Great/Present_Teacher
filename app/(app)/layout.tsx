@@ -14,7 +14,7 @@ const NAV = [
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { ready, account, data, toast, logout } = useStore();
+  const { ready, account, data, toast, logout, isOwner } = useStore();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -31,9 +31,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <p className="truncate text-lg font-bold">{data.centre.name}</p>
           <p className="truncate text-xs text-emerald-100">
             {account.name}
+            {account.role === "tutor" && " · Tutor"}
           </p>
         </div>
         <div className="ml-3 flex shrink-0 items-center">
+          {isOwner && (
           <Link
             href="/settings"
             aria-label="Settings"
@@ -41,6 +43,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           >
             ⚙ Settings
           </Link>
+          )}
           <button onClick={logout} className="rounded-lg px-3 py-2 text-sm font-medium active:bg-emerald-700">
             Log out
           </button>

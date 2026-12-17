@@ -47,7 +47,7 @@ export function toStudent(row: typeof students.$inferSelect, batchIds: string[] 
 /** Loads everything the screens need for one centre. Every query is filtered by centre. */
 export async function loadCentreData(centreId: string): Promise<CentreData> {
   const date = todayIST();
-  const [[centreRow], batchRows, studentRows, links, sessionRows, messageRows, linkCounts] = await Promise.all([
+  const [[centreRow], batchRows, studentRows, links, sessionRows, messageRows, linkCounts, staffRows] = await Promise.all([
     db.select().from(centres).where(eq(centres.id, centreId)),
     db.select().from(batches).where(eq(batches.centreId, centreId)),
     db.select().from(students).where(eq(students.centreId, centreId)),
@@ -74,6 +74,7 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
       .innerJoin(students, eq(students.id, parentLinks.studentId))
       .where(and(eq(students.centreId, centreId), eq(parentLinks.active, true)))
       .groupBy(parentLinks.studentId),
+    db.select({ id: users.id, name: users.name }).from(users).where(eq(users.centreId, centreId)),
   ]);
   const linked = new Map(linkCounts.map((l) => [l.studentId, l.n]));
   if (!centreRow) throw new Error("Centre not found");
@@ -100,7 +101,7 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
       notArrivedSent: s.notArrivedSent,
       events: eventRows
         .filter((e) => e.sessionId === s.id)
-        .map((e) => ({ id: e.id, studentId: e.studentId, type: e.type, at: e.eventTime.toISOString(), messageSent: e.messageSent })),
+        .map((e) => ({ id: e.id, studentId: e.studentId, type: e.type, at: e.eventTime.toISOString(), messageSent: e.messageSent, by: e.recordedBy })),
     };
   }
 
@@ -124,15 +125,19 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
       status: m.status,
       error: m.error,
     })),
+    staffNames: Object.fromEntries(staffRows.map((u) => [u.id, u.name ?? ""])),
   };
 }
 
 /** Returns null (= show the login screen) if the login points to a user or centre that no longer exists. */
 export async function loadAppState(userId: string, centreId: string): Promise<AppState> {
   const [user] = await db.select().from(users).where(eq(users.id, userId));
-  if (!user || user.centreId !== centreId) return null;
+  if (!user || user.centreId !== centreId || user.disabledAt) return null;
   const [centre] = await db.select({ id: centres.id }).from(centres).where(eq(centres.id, centreId));
   if (!centre) return null;
   const data = await loadCentreData(centreId);
-  return { account: { id: user.id, name: user.name ?? "", email: user.email, phone: user.phone }, data };
+  return {
+    account: { id: user.id, name: user.name ?? "", email: user.email, phone: user.phone, role: user.role === "owner" ? "owner" : "tutor" },
+    data,
+  };
 }
