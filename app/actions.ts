@@ -25,23 +25,53 @@ import * as attendance from "@/lib/server/attendance";
 import * as roster from "@/lib/server/roster";
 import { loadReport } from "@/lib/server/reports";
 import { saveCentreSettings } from "@/lib/server/settings";
+import * as staff from "@/lib/server/staff";
+import { and, eq, isNull } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { users } from "@/db/schema";
 import { deliverQueued } from "@/lib/server/delivery";
 import type { ReportData } from "@/lib/reports";
-import type { ActionResult, AppState, BatchInput, BatchParentLinks, CentreSettingsInput, NewStudentInput, OptIn, ParentLinkInfo, SignupInput } from "@/lib/types";
+import type {
+  ActionResult,
+  AppState,
+  BatchInput,
+  BatchParentLinks,
+  CentreSettingsInput,
+  NewStudentInput,
+  OptIn,
+  ParentLinkInfo,
+  Role,
+  SignupInput,
+  StaffInput,
+  StaffMember,
+} from "@/lib/types";
 
-type Ctx = { userId: string; centreId: string };
+type Ctx = { userId: string; centreId: string; role: Role };
 
+/** The logged-in user, re-checked against the database so a removed tutor is locked out straight away. */
 async function currentUser(): Promise<Ctx | null> {
   const session = await auth();
   const u = session?.user;
-  return u?.id && u.centreId ? { userId: u.id, centreId: u.centreId } : null;
+  if (!u?.id || !u.centreId) return null;
+  const [row] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(and(eq(users.id, u.id), eq(users.centreId, u.centreId), isNull(users.disabledAt)));
+  if (!row) return null;
+  return { userId: u.id, centreId: u.centreId, role: row.role === "owner" ? "owner" : "tutor" };
 }
 
 const EXPIRED: ActionResult = { error: "Your login has expired. Please log in again.", state: null };
+const OWNER_ONLY = "Only the centre owner can do this";
 
-async function act(fn: (c: Ctx) => Promise<string | void | undefined>): Promise<ActionResult> {
+/**
+ * Runs a screen action for the logged-in user. Tutors can mark attendance, end or cancel a class and add
+ * students; anything that changes setup (batches, imports, archiving, settings, staff) needs `owner: true`.
+ */
+async function act(fn: (c: Ctx) => Promise<string | void | undefined>, opts: { owner?: boolean } = {}): Promise<ActionResult> {
   const c = await currentUser();
   if (!c) return EXPIRED;
+  if (opts.owner && c.role !== "owner") return { error: OWNER_ONLY, state: await loadAppState(c.userId, c.centreId) };
   try {
     const toast = (await fn(c)) ?? undefined;
     // Send any messages this action queued, after the response goes back (so taps stay fast).
@@ -153,7 +183,7 @@ export async function loadSampleDataAction(): Promise<ActionResult> {
     if (await centreHasBatches(centreId)) throw new UserError("Sample data can only be added to an empty centre");
     await seedSampleData(centreId);
     return "Sample batches and students added";
-  });
+  }, { owner: true });
 }
 
 // ---------- marking ----------
@@ -190,7 +220,7 @@ export async function tickAction(): Promise<ActionResult | null> {
 /** Adds a student; with markInBatchId, also marks them In for today's class in that batch. */
 export async function addStudentAction(input: NewStudentInput, markInBatchId?: string) {
   return act(async ({ centreId, userId }) => {
-    const { id, message } = await roster.addStudent(centreId, {
+    const { id, message } = await roster.addStudent(centreId, userId, {
       ...input,
       batchIds: markInBatchId && !input.batchIds.includes(markInBatchId) ? [...input.batchIds, markInBatchId] : input.batchIds,
     });
@@ -199,26 +229,44 @@ export async function addStudentAction(input: NewStudentInput, markInBatchId?: s
     return `${input.name.trim()} added and marked In. Share the Telegram link with the parent`;
   });
 }
-export async function importStudentsAction(csv: string) {
-  return act(({ centreId }) => roster.importStudents(centreId, csv));
+export async function importStudentsAction(csv: string, parentPermission: boolean) {
+  return act(({ centreId, userId }) => roster.importStudents(centreId, userId, csv, parentPermission), { owner: true });
 }
 export async function setOptInAction(studentId: string, optIn: OptIn) {
-  return act(({ centreId }) => roster.setOptIn(centreId, studentId, optIn));
+  return act(({ centreId }) => roster.setOptIn(centreId, studentId, optIn), { owner: true });
 }
 export async function archiveStudentAction(studentId: string) {
-  return act(({ centreId }) => roster.archiveStudent(centreId, studentId));
+  return act(({ centreId }) => roster.archiveStudent(centreId, studentId), { owner: true });
 }
 export async function saveBatchAction(input: BatchInput) {
-  return act(({ centreId }) => roster.saveBatch(centreId, input));
+  return act(({ centreId }) => roster.saveBatch(centreId, input), { owner: true });
 }
 export async function archiveBatchAction(batchId: string) {
-  return act(({ centreId }) => roster.archiveBatch(centreId, batchId));
+  return act(({ centreId }) => roster.archiveBatch(centreId, batchId), { owner: true });
 }
 
 // ---------- settings ----------
 
 export async function saveSettingsAction(input: CentreSettingsInput) {
-  return act(({ centreId }) => saveCentreSettings(centreId, input));
+  return act(({ centreId }) => saveCentreSettings(centreId, input), { owner: true });
+}
+
+// ---------- staff ----------
+
+export async function getStaffAction(): Promise<{ data?: StaffMember[]; error?: string }> {
+  const c = await currentUser();
+  if (!c) return { error: "Your login has expired. Please log in again." };
+  if (c.role !== "owner") return { error: OWNER_ONLY };
+  return { data: await staff.listStaff(c.centreId) };
+}
+export async function addTutorAction(input: StaffInput) {
+  return act(({ centreId }) => staff.addTutor(centreId, input), { owner: true });
+}
+export async function resetTutorPasswordAction(userId: string, password: string) {
+  return act(({ centreId }) => staff.resetTutorPassword(centreId, userId, password), { owner: true });
+}
+export async function removeTutorAction(userId: string) {
+  return act(({ centreId }) => staff.removeTutor(centreId, userId), { owner: true });
 }
 
 // ---------- reports ----------
@@ -260,9 +308,9 @@ export async function getBatchParentLinksAction(batchId: string): Promise<{ data
 }
 
 export async function resetParentLinkAction(studentId: string) {
-  return act(({ centreId }) => roster.resetParentLink(centreId, studentId));
+  return act(({ centreId }) => roster.resetParentLink(centreId, studentId), { owner: true });
 }
 
 export async function disconnectParentsAction(studentId: string) {
-  return act(({ centreId }) => roster.disconnectParents(centreId, studentId));
+  return act(({ centreId }) => roster.disconnectParents(centreId, studentId), { owner: true });
 }

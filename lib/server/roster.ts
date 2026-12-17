@@ -22,7 +22,10 @@ async function runBatch(queries: BatchItem<"pg">[]) {
   if (queries.length) await db.batch(queries as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
 }
 
-export async function addStudent(centreId: string, input: NewStudentInput): Promise<{ id: string; message: string }> {
+const PERMISSION_NEEDED = "Please tick the box to confirm you have the parents' permission";
+
+export async function addStudent(centreId: string, userId: string, input: NewStudentInput): Promise<{ id: string; message: string }> {
+  if (input.parentPermission !== true) throw new UserError(PERMISSION_NEEDED);
   const name = input.name.trim().replace(/\s+/g, " ");
   if (!name) throw new UserError("Enter the student's name");
   const phone = normalizeIndianMobile(input.parentPhone);
@@ -45,7 +48,7 @@ export async function addStudent(centreId: string, input: NewStudentInput): Prom
   }
 
   const id = crypto.randomUUID();
-  const row = { id, centreId, name, parentName: input.parentName.trim() || null, parentPhone: phone, parentPhone2: phone2, telegramCode: newCode() };
+  const row = { id, centreId, name, parentName: input.parentName.trim() || null, parentPhone: phone, parentPhone2: phone2, telegramCode: newCode(), permissionAt: new Date(), permissionBy: userId };
   await runBatch([
     db.insert(students).values(row),
     ...(batchIds.length ? [db.insert(batchStudents).values(batchIds.map((batchId) => ({ batchId, studentId: id })))] : []),
@@ -57,13 +60,15 @@ export async function addStudent(centreId: string, input: NewStudentInput): Prom
  * Imports a CSV in one database round trip (and one transaction):
  * existing students (same name + parent number) are updated, new ones added, nobody deleted.
  */
-export async function importStudents(centreId: string, csv: string): Promise<string> {
+export async function importStudents(centreId: string, userId: string, csv: string, parentPermission: boolean): Promise<string> {
   const [existingRows, batchRows] = await Promise.all([
     db.select().from(students).where(and(eq(students.centreId, centreId), eq(students.archived, false))),
     db.select().from(batches).where(and(eq(batches.centreId, centreId), eq(batches.archived, false))),
   ]);
   const plan = planStudentImport(csv, existingRows);
   if (plan.toCreate.length + plan.toUpdate.length === 0) throw new UserError("No valid rows to import");
+  // Updating students already on the list doesn't add anyone new, so only new students need the confirmation.
+  if (plan.toCreate.length && parentPermission !== true) throw new UserError(PERMISSION_NEEDED);
 
   const batchIdByName = new Map(batchRows.map((b) => [b.name.toLowerCase(), b.id]));
   const toIds = (names: string[]) => names.map((n) => batchIdByName.get(n.toLowerCase())).filter((x): x is string => !!x);
@@ -96,6 +101,8 @@ export async function importStudents(centreId: string, csv: string): Promise<str
           parentPhone: r.parentPhone,
           parentPhone2: r.parentPhone2,
           telegramCode: newCode(),
+          permissionAt: new Date(),
+          permissionBy: userId,
         })),
       ),
     );

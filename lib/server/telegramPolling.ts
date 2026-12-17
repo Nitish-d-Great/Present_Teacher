@@ -1,5 +1,5 @@
 import "server-only";
-import { tg, TelegramError } from "./telegram";
+import { BOT_UPDATES, tg, TelegramError } from "./telegram";
 import { getWebhookInfo } from "./telegramWebhook";
 import { handleTelegramUpdate, type TelegramUpdate } from "./telegramUpdates";
 import { deliverQueued } from "./delivery";
@@ -35,7 +35,7 @@ async function loop() {
   let offset = 0;
   for (;;) {
     try {
-      const updates = await tg<TelegramUpdate[]>("getUpdates", { offset, timeout: 20, allowed_updates: ["message"] }, 30_000);
+      const updates = await tg<TelegramUpdate[]>("getUpdates", { offset, timeout: 20, allowed_updates: BOT_UPDATES }, 30_000);
       for (const u of updates) {
         offset = u.update_id + 1;
         await handleTelegramUpdate(u).catch((e) => console.error("[telegram] update failed:", e));

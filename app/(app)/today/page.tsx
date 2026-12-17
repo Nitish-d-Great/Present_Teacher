@@ -8,7 +8,7 @@ import { sessionKey, studentMark } from "@/lib/attendance";
 import { Badge, Button, Card } from "@/components/ui";
 
 export default function TodayPage() {
-  const { data, loadSampleData } = useStore();
+  const { data, loadSampleData, isOwner } = useStore();
   const now = useNow();
   if (!data) return null;
 
@@ -30,9 +30,11 @@ export default function TodayPage() {
           <Link href="/batches" className="block">
             <Button className="w-full">Create your first batch</Button>
           </Link>
-          <Button variant="ghost" className="w-full" onClick={loadSampleData}>
-            Or load sample data to try it out
-          </Button>
+          {isOwner && (
+            <Button variant="ghost" className="w-full" onClick={loadSampleData}>
+              Or load sample data to try it out
+            </Button>
+          )}
         </Card>
       )}
 

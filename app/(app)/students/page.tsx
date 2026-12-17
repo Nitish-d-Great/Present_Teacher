@@ -5,13 +5,13 @@ import { useState } from "react";
 import { useStore, type ImportPreview } from "@/lib/store";
 import { AddStudentForm } from "@/components/AddStudentForm";
 import { ParentConnect } from "@/components/ParentConnect";
-import { Badge, Button, Card, ErrorText, Sheet, displayPhone, optInBadge } from "@/components/ui";
+import { Badge, Button, Card, CheckField, ErrorText, Sheet, displayPhone, optInBadge } from "@/components/ui";
 import type { Student } from "@/lib/types";
 
 const SAMPLE_CSV = "Name,Parent Name,Parent Phone,Batches\nRohan Kumar,Anil Kumar,9876543210,Class 10 Maths\n";
 
 export default function StudentsPage() {
-  const { data, addStudent, archiveStudent } = useStore();
+  const { data, addStudent, archiveStudent, isOwner } = useStore();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -41,11 +41,13 @@ export default function StudentsPage() {
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-2">
+      <div className={`mb-4 grid gap-2 ${isOwner ? "grid-cols-2" : "grid-cols-1"}`}>
         <Button onClick={() => setAdding(true)}>+ Add student</Button>
-        <Button variant="secondary" onClick={() => setImporting(true)}>
-          Import Excel/CSV
-        </Button>
+        {isOwner && (
+          <Button variant="secondary" onClick={() => setImporting(true)}>
+            Import Excel/CSV
+          </Button>
+        )}
       </div>
 
       {total > 0 && total > confirmed && (
@@ -115,6 +117,7 @@ export default function StudentsPage() {
               <div className="pt-1">{optInBadge(current.optIn)}</div>
             </div>
             <ParentConnect student={current} centreName={data.centre.name} />
+            {isOwner && (
             <Button
               variant="ghost"
               className="w-full text-rose-700"
@@ -127,6 +130,7 @@ export default function StudentsPage() {
             >
               Archive student
             </Button>
+            )}
           </div>
         )}
       </Sheet>
@@ -138,6 +142,7 @@ function ImportForm({ onDone }: { onDone: () => void }) {
   const { previewImport, applyImport } = useStore();
   const [csv, setCsv] = useState("");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [permission, setPermission] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -207,11 +212,16 @@ function ImportForm({ onDone }: { onDone: () => void }) {
               These batch names don&apos;t match any batch and will be skipped: {preview.unknownBatches.join(", ")}
             </p>
           )}
+          {preview.toCreate.length > 0 && (
+            <CheckField checked={permission} onChange={setPermission}>
+              The parents of these students have agreed to the centre keeping their details and sending attendance updates.
+            </CheckField>
+          )}
           <Button
             className="w-full"
-            disabled={preview.toCreate.length + preview.toUpdate.length === 0}
+            disabled={preview.toCreate.length + preview.toUpdate.length === 0 || (preview.toCreate.length > 0 && !permission)}
             onClick={() => {
-              applyImport(csv);
+              applyImport(csv, permission);
               setPreview(null);
               setCsv("");
               onDone();

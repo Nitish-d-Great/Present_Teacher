@@ -15,6 +15,20 @@
       "when": 1796726140596,
       "tag": "0001_telegram",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797520124901,
+      "tag": "0002_staff_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797528999025,
+      "tag": "0003_consent",
+      "breakpoints": true
     }
   ]
 }

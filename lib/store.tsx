@@ -7,7 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as actions from "@/app/actions";
 import { planStudentImport, type ImportPlan } from "./studentImport";
-import type { ActionResult, AppState, BatchInput, CentreSettingsInput, NewStudentInput, OptIn, SignupInput } from "./types";
+import type { ActionResult, AppState, BatchInput, CentreSettingsInput, NewStudentInput, OptIn, SignupInput, StaffInput } from "./types";
 
 export type ImportPreview = ImportPlan & { unknownBatches: string[] };
 export type { NewStudentInput };
@@ -164,7 +164,10 @@ function useStoreValue() {
   );
 
   // The server re-checks the file itself; the preview is only for showing the tutor what will happen.
-  const applyImport = useCallback((csv: string) => once("import", () => actions.importStudentsAction(csv)), [once]);
+  const applyImport = useCallback(
+    (csv: string, parentPermission: boolean) => once("import", () => actions.importStudentsAction(csv, parentPermission)),
+    [once],
+  );
   const setOptIn = useCallback((id: string, optIn: OptIn) => once(`optin:${id}`, () => actions.setOptInAction(id, optIn)), [once]);
   const resetParentLink = useCallback((id: string) => once(`link:${id}`, () => actions.resetParentLinkAction(id)), [once]);
   const disconnectParents = useCallback((id: string) => once(`link:${id}`, () => actions.disconnectParentsAction(id)), [once]);
@@ -178,6 +181,15 @@ function useStoreValue() {
   // ----- settings -----
 
   const saveSettings = useCallback((input: CentreSettingsInput) => formAction(() => actions.saveSettingsAction(input)), [formAction]);
+
+  // ----- staff (owner only) -----
+
+  const addTutor = useCallback((input: StaffInput) => formAction(() => actions.addTutorAction(input)), [formAction]);
+  const resetTutorPassword = useCallback(
+    (id: string, password: string) => formAction(() => actions.resetTutorPasswordAction(id, password)),
+    [formAction],
+  );
+  const removeTutor = useCallback((id: string) => formAction(() => actions.removeTutorAction(id)), [formAction]);
 
   return {
     ready,
@@ -208,6 +220,10 @@ function useStoreValue() {
     resetPassword,
     changePassword,
     changeEmail,
+    addTutor,
+    resetTutorPassword,
+    removeTutor,
+    isOwner: state?.account.role === "owner",
   };
 }
 

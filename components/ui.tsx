@@ -60,6 +60,16 @@ export function Badge({ tone = "slate", children }: { tone?: keyof typeof BADGE_
   );
 }
 
+/** A tick box with its explanation, for agreements and confirmations. Large tap area for phones. */
+export function CheckField({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-emerald-600" />
+      <span>{children}</span>
+    </label>
+  );
+}
+
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
