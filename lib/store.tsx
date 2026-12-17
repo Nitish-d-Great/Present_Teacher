@@ -99,6 +99,18 @@ function useStoreValue() {
     [afterLogin],
   );
   const loginDemo = useCallback(async () => afterLogin(await actions.loginDemoAction()), [afterLogin]);
+  const resetPassword = useCallback(
+    async (token: string, password: string) => afterLogin(await actions.resetPasswordAction(token, password)),
+    [afterLogin],
+  );
+  const changePassword = useCallback(
+    (current: string, next: string) => formAction(() => actions.changePasswordAction(current, next)),
+    [formAction],
+  );
+  const changeEmail = useCallback(
+    (email: string, current: string) => formAction(() => actions.changeEmailAction(email, current)),
+    [formAction],
+  );
   const logout = useCallback(async () => {
     await actions.logoutAction();
     setState(null);
@@ -193,6 +205,9 @@ function useStoreValue() {
     saveBatch,
     archiveBatch,
     saveSettings,
+    resetPassword,
+    changePassword,
+    changeEmail,
   };
 }
 
