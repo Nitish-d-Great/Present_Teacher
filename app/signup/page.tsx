@@ -55,7 +55,7 @@ export default function SignupPage() {
             <div className="space-y-4">
               <Field
                 label="Centre name"
-                hint="Shown at the start of every WhatsApp message"
+                hint="Shown at the start of every message to parents"
                 value={form.centreName}
                 onChange={set("centreName")}
                 placeholder="e.g. Sharma Classes"
@@ -81,6 +81,17 @@ export default function SignupPage() {
           <Button type="submit" disabled={busy} className="w-full">
             {busy ? "Creating…" : "Create account"}
           </Button>
+          <p className="text-center text-xs text-slate-500">
+            By creating an account you agree to the{" "}
+            <Link href="/terms" className="underline">
+              Terms of Use
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </form>
       </Card>
       <p className="mt-6 text-center text-sm text-slate-600">

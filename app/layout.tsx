@@ -7,7 +7,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Present Teacher",
-  description: "Coaching attendance with instant WhatsApp alerts for parents",
+  description: "Coaching attendance with instant alerts for parents",
 };
 
 export const viewport: Viewport = {
