@@ -5,7 +5,8 @@ import { attendanceEvents, batches, batchStudents, centres, messages, sessions, 
 import { canUndo, classEndedRecipients, notArrivedDue, studentMark } from "@/lib/attendance";
 import { planParentMessages, sentNote, type PlannedMessage } from "@/lib/messaging";
 import { dayOfWeekIST, formatClock, formatHM, minutesNowIST, todayIST } from "@/lib/time";
-import type { AttendanceEvent } from "@/lib/types";
+import type { AttendanceEvent, Centre } from "@/lib/types";
+import type { TemplateVars } from "@/lib/templates";
 import { toBatch, toCentre, toStudent } from "./data";
 import { UserError } from "./accounts";
 import { messageRows, recipientsFor } from "./recipients";
@@ -109,28 +110,55 @@ export async function endClass(centreId: string, batchId: string): Promise<strin
     .returning({ id: sessions.id });
   if (!closed.length) throw new UserError("This class is already closed");
 
-  const roster = await db
+  const roster = await batchRoster(batch.id);
+  const ids = new Set(classEndedRecipients(events, roster.map((s) => s.id)));
+  const n = await notifyParents(centreId, centre, roster.filter((s) => ids.has(s.id)), "class_ended", {
+    subject: batch.subject,
+    time: formatClock(now),
+  });
+  return `Class ended. ${notified(n)}`;
+}
+
+/** Cancels today's class and tells the parents of every student in the batch. */
+export async function cancelClass(centreId: string, batchId: string): Promise<string> {
+  const { centre, batch, session } = await context(centreId, batchId);
+  const closed = await db
+    .update(sessions)
+    .set({ status: "cancelled" })
+    .where(and(eq(sessions.id, session.id), eq(sessions.status, "scheduled")))
+    .returning({ id: sessions.id });
+  if (!closed.length) throw new UserError("This class is already closed");
+
+  const roster = await batchRoster(batch.id);
+  const n = await notifyParents(centreId, centre, roster, "class_cancelled", { subject: batch.subject, start: formatHM(batch.start) });
+  return `Today's class cancelled. ${notified(n)}`;
+}
+
+/** Active (not archived) students in a batch. */
+async function batchRoster(batchId: string) {
+  const rows = await db
     .select({ s: students })
     .from(batchStudents)
     .innerJoin(students, eq(students.id, batchStudents.studentId))
-    .where(and(eq(batchStudents.batchId, batch.id), eq(students.archived, false)));
-  const ids = new Set(classEndedRecipients(events, roster.map((r) => r.s.id)));
-  const recipients = await recipientsFor([...ids]);
-  const planned = roster
-    .filter((r) => ids.has(r.s.id))
-    .flatMap((r) =>
-      planParentMessages(centre, "class_ended", toStudent(r.s), { subject: batch.subject, time: formatClock(now) }, recipients.get(r.s.id) ?? []),
-    );
-  if (planned.length) await db.insert(messages).values(messageRows(centreId, centre.language, planned));
-  const parents = new Set(planned.map((p) => p.studentId)).size;
-  return `Class ended. ${parents} parent${parents === 1 ? "" : "s"} notified`;
+    .where(and(eq(batchStudents.batchId, batchId), eq(students.archived, false)));
+  return rows.map((r) => r.s);
 }
 
-export async function cancelClass(centreId: string, batchId: string): Promise<string> {
-  const { session } = await context(centreId, batchId);
-  await db.update(sessions).set({ status: "cancelled" }).where(and(eq(sessions.id, session.id), eq(sessions.status, "scheduled")));
-  return "Today's class cancelled. No Not arrived alerts will go out";
+/** Queues a batch-wide message for these students' connected parents; returns how many students' parents were messaged. */
+async function notifyParents(
+  centreId: string,
+  centre: Centre,
+  roster: (typeof students.$inferSelect)[],
+  template: "class_ended" | "class_cancelled",
+  vars: Omit<TemplateVars, "centre" | "student">,
+): Promise<number> {
+  const recipients = await recipientsFor(roster.map((s) => s.id));
+  const planned = roster.flatMap((s) => planParentMessages(centre, template, toStudent(s), vars, recipients.get(s.id) ?? []));
+  if (planned.length) await db.insert(messages).values(messageRows(centreId, centre.language, planned));
+  return new Set(planned.map((p) => p.studentId)).size;
 }
+
+const notified = (n: number) => `${n} parent${n === 1 ? "" : "s"} notified`;
 
 /**
  * Sends "Not arrived" for batches that started `delay` minutes ago. Safe to run as often as you like:

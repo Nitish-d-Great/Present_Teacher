@@ -12,6 +12,7 @@ const TONES: Record<TemplateName, "green" | "amber" | "red" | "slate" | "blue"> 
   not_arrived: "red",
   left_early: "amber",
   class_ended: "slate",
+  class_cancelled: "amber",
   correction: "slate",
 };
 

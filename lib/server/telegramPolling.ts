@@ -1,5 +1,5 @@
 import "server-only";
-import { tg } from "./telegram";
+import { tg, TelegramError } from "./telegram";
 import { getWebhookInfo } from "./telegramWebhook";
 import { handleTelegramUpdate, type TelegramUpdate } from "./telegramUpdates";
 import { deliverQueued } from "./delivery";
@@ -43,6 +43,11 @@ async function loop() {
       await runNotArrived().catch((e) => console.error("[telegram] not-arrived check failed:", e));
       await deliverQueued().catch((e) => console.error("[telegram] delivery failed:", e));
     } catch (e) {
+      // 409: the hosted app registered its webhook while this was running, so it now handles the bot.
+      if (e instanceof TelegramError && e.code === 409) {
+        console.log("[telegram] the hosted app has taken over the bot; stopped polling here");
+        return;
+      }
       console.error("[telegram] polling error, retrying in 5s:", e instanceof Error ? e.message : e);
       await new Promise((r) => setTimeout(r, 5000));
     }

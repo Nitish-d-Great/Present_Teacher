@@ -6,7 +6,7 @@ import { sessionKey } from "@/lib/attendance";
 import { todayIST } from "@/lib/time";
 import type { AppState, Batch, Centre, CentreData, Session, Student } from "@/lib/types";
 
-export const DEFAULT_ALERTS: Centre["alerts"] = { arrived: true, not_arrived: true, left_early: true, class_ended: true };
+export const DEFAULT_ALERTS: Centre["alerts"] = { arrived: true, not_arrived: true, left_early: true, class_ended: true, class_cancelled: true };
 
 export function toCentre(row: typeof centres.$inferSelect): Centre {
   return {

@@ -6,7 +6,7 @@ export function newCentre(name: string, city: string, language: Centre["language
     city,
     language,
     notArrivedDelayMin: 15,
-    alerts: { arrived: true, not_arrived: true, left_early: true, class_ended: true },
+    alerts: { arrived: true, not_arrived: true, left_early: true, class_ended: true, class_cancelled: true },
   };
 }
 

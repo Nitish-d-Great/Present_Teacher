@@ -7,7 +7,7 @@ const centre: Centre = {
   city: "Kanpur",
   language: "en",
   notArrivedDelayMin: 15,
-  alerts: { arrived: true, not_arrived: true, left_early: true, class_ended: false },
+  alerts: { arrived: true, not_arrived: true, left_early: true, class_ended: false, class_cancelled: true },
 };
 const mum: Recipient = { channel: "telegram", chatId: "111", label: "Sunita" };
 const dad: Recipient = { channel: "telegram", chatId: "222", label: "Rakesh" };
@@ -24,6 +24,10 @@ describe("planParentMessages", () => {
     expect(planParentMessages(centre, "arrived", student, vars, [])).toEqual([]);
     expect(planParentMessages(centre, "arrived", { ...student, optIn: "opted_out" }, vars, [mum])).toEqual([]);
     expect(planParentMessages(centre, "class_ended", student, vars, [mum])).toEqual([]);
+  });
+  it("tells parents when a class is cancelled", () => {
+    const [m] = planParentMessages(centre, "class_cancelled", student, { subject: "Maths", start: "4:00 PM" }, [mum]);
+    expect(m.body).toBe("Sharma Classes: Today's Maths class (4:00 PM) is cancelled.");
   });
   it("never sends the old opt-in message (parents connect via their link)", () => {
     expect(planParentMessages(centre, "opt_in", { ...student, optIn: "pending" }, {}, [mum])).toEqual([]);
