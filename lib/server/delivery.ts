@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, eq, lt, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { messages, parentLinks, students } from "@/db/schema";
+import { CLOSE_NOTICE_DELAY_MS, HELD_TEMPLATES } from "@/lib/attendance";
 import { sendTelegram, telegramConfigured, TelegramError } from "./telegram";
 
 const MAX_ATTEMPTS = 3;
@@ -21,6 +22,11 @@ export async function deliverQueued(opts: { centreId?: string; limit?: number } 
         eq(messages.channel, "telegram"),
         eq(messages.status, "queued"),
         lt(messages.attempts, MAX_ATTEMPTS),
+        // "Class ended/cancelled" wait a couple of minutes, in case the class is reopened (then they're deleted).
+        or(
+          notInArray(messages.template, [...HELD_TEMPLATES]),
+          lt(messages.createdAt, new Date(Date.now() - CLOSE_NOTICE_DELAY_MS)),
+        ),
         ...(opts.centreId ? [eq(messages.centreId, opts.centreId)] : []),
       ),
     )

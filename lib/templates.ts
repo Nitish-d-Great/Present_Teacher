@@ -34,6 +34,15 @@ const TEMPLATES: Record<TemplateName, { en: (v: TemplateVars) => string; hi: (v:
     en: (v) => `${v.centre}: Today's ${v.subject} class (${v.start}) is cancelled.`,
     hi: (v) => `${v.centre}: आज की ${v.subject} की कक्षा (${v.start}) रद्द कर दी गई है।`,
   },
+  // Sent when a class is reopened after parents were already told it was cancelled or had ended.
+  cancel_undone: {
+    en: (v) => `${v.centre}: Please ignore the earlier message. Today's ${v.subject} class (${v.start}) is on as usual.`,
+    hi: (v) => `${v.centre}: कृपया पिछला संदेश अनदेखा करें। आज की ${v.subject} की कक्षा (${v.start}) हमेशा की तरह होगी।`,
+  },
+  end_undone: {
+    en: (v) => `${v.centre}: Please ignore the earlier message. Today's ${v.subject} class hasn't ended yet.`,
+    hi: (v) => `${v.centre}: कृपया पिछला संदेश अनदेखा करें। आज की ${v.subject} की कक्षा अभी समाप्त नहीं हुई है।`,
+  },
   correction: {
     en: (v) => `${v.centre}: Please ignore the earlier message about ${v.student}. It was sent by mistake.`,
     hi: (v) => `${v.centre}: ${v.student} के बारे में पिछला संदेश गलती से गया था, कृपया अनदेखा करें।`,
@@ -55,4 +64,6 @@ export const TEMPLATE_LABELS: Record<TemplateName, string> = {
   class_ended: "Class ended",
   class_cancelled: "Class cancelled",
   correction: "Correction",
+  cancel_undone: "Class back on",
+  end_undone: "Class reopened",
 };

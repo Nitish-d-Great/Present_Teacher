@@ -3,6 +3,19 @@ import { toMinutes } from "./time";
 
 export const UNDO_WINDOW_MS = 10 * 60 * 1000;
 
+/**
+ * "Class ended" and "Class cancelled" wait this long before going to parents,
+ * so a wrong tap can be undone without parents ever knowing.
+ */
+export const CLOSE_NOTICE_DELAY_MS = 2 * 60 * 1000;
+export const HELD_TEMPLATES = ["class_ended", "class_cancelled"] as const;
+
+/** Milliseconds left before parents are told a class ended or was cancelled (0 once they have been, or if it's open). */
+export function closeNoticeLeft(session: Pick<Session, "status" | "endedAt"> | undefined, now: Date): number {
+  if (!session || session.status === "scheduled" || !session.endedAt) return 0;
+  return Math.max(0, new Date(session.endedAt).getTime() + CLOSE_NOTICE_DELAY_MS - now.getTime());
+}
+
 export type StudentMark = {
   status: "none" | "in" | "out_early";
   event: AttendanceEvent | null; // the event that set the current status

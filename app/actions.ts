@@ -203,6 +203,9 @@ export async function endClassAction(batchId: string) {
 export async function cancelClassAction(batchId: string) {
   return act(({ centreId }) => attendance.cancelClass(centreId, batchId));
 }
+export async function reopenClassAction(batchId: string) {
+  return act(({ centreId }) => attendance.reopenClass(centreId, batchId));
+}
 
 /** Called every 30 seconds while the app is open. The real scheduler will run this for all centres. */
 export async function tickAction(): Promise<ActionResult | null> {

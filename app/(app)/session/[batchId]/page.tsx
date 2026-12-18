@@ -5,18 +5,18 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
-import { canUndo, sessionKey, studentMark } from "@/lib/attendance";
+import { canUndo, closeNoticeLeft, sessionKey, studentMark } from "@/lib/attendance";
 import { dayOfWeekIST, formatClock, formatHM, todayIST } from "@/lib/time";
 import { Badge, Button, Sheet } from "@/components/ui";
 import { AddStudentForm } from "@/components/AddStudentForm";
-import type { Student } from "@/lib/types";
+import type { Session, Student } from "@/lib/types";
 
 export default function SessionPage() {
   const { batchId } = useParams<{ batchId: string }>();
-  const { data, account, markIn, markOutEarly, undo, endClass, cancelClass, addStudent } = useStore();
+  const { data, account, markIn, markOutEarly, undo, endClass, cancelClass, reopenClass, addStudent } = useStore();
   const now = useNow(15_000);
   const [selected, setSelected] = useState<Student | null>(null);
-  const [confirm, setConfirm] = useState<"end" | "cancel" | null>(null);
+  const [confirm, setConfirm] = useState<"end" | "cancel" | "reopen" | null>(null);
   const [adding, setAdding] = useState(false);
 
   if (!data) return null;
@@ -73,13 +73,8 @@ export default function SessionPage() {
           This batch isn&apos;t scheduled today, but you can still mark attendance.
         </p>
       )}
-      {status === "ended" && (
-        <p className="mb-3 rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-700">
-          Class ended at {formatClock(session!.endedAt!)}. Marking is closed.
-        </p>
-      )}
-      {status === "cancelled" && (
-        <p className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">Today&apos;s class is cancelled.</p>
+      {!open && session && (
+        <ClosedBanner session={session} onUndo={() => reopenClass(batch.id)} onReopen={() => setConfirm("reopen")} />
       )}
       {open && (
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -213,8 +208,8 @@ export default function SessionPage() {
         title="End class?"
       >
         <p className="mb-4 text-slate-700">
-          &quot;Class ended&quot; will be sent to parents of the {inCount} student{inCount === 1 ? "" : "s"} still in class.
-          Marking will close.
+          &quot;Class ended&quot; will be sent to parents of the {inCount} student{inCount === 1 ? "" : "s"} still in class, after 2
+          minutes (so you can undo a mistake). Marking will close.
         </p>
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>
@@ -233,8 +228,29 @@ export default function SessionPage() {
         </div>
       </Sheet>
 
+      <Sheet open={confirm === "reopen"} onClose={() => setConfirm(null)} title="Reopen today's class?">
+        <p className="mb-4 text-slate-700">
+          Marking opens again. Parents who were already told the class {status === "cancelled" ? "was cancelled" : "had ended"} will get a short
+          &quot;please ignore the earlier message&quot; note.
+        </p>
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>
+            Keep closed
+          </Button>
+          <Button
+            className="flex-1"
+            onClick={() => {
+              reopenClass(batch.id);
+              setConfirm(null);
+            }}
+          >
+            Reopen class
+          </Button>
+        </div>
+      </Sheet>
+
       <Sheet open={confirm === "cancel"} onClose={() => setConfirm(null)} title="Cancel today's class?">
-        <p className="mb-4 text-slate-700">Connected parents of every student in this batch will get a &quot;class cancelled&quot; message. No &quot;Not arrived&quot; alerts will go out today.</p>
+        <p className="mb-4 text-slate-700">Connected parents of every student in this batch will get a &quot;class cancelled&quot; message after 2 minutes (so you can undo a mistake). No &quot;Not arrived&quot; alerts will go out today.</p>
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>
             Keep class
@@ -251,6 +267,37 @@ export default function SessionPage() {
           </Button>
         </div>
       </Sheet>
+    </div>
+  );
+}
+
+/** Shown once the class is ended or cancelled: Undo while parents haven't been told yet, then Reopen. */
+function ClosedBanner({ session, onUndo, onReopen }: { session: Session; onUndo: () => void; onReopen: () => void }) {
+  const now = useNow(1000);
+  const left = closeNoticeLeft(session, now);
+  const cancelled = session.status === "cancelled";
+  const secs = Math.ceil(left / 1000);
+  return (
+    <div className={`mb-3 rounded-xl px-3 py-2 text-sm ${cancelled ? "bg-rose-50 text-rose-800" : "bg-slate-100 text-slate-700"}`}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0">
+          {cancelled ? "Today\u2019s class is cancelled." : `Class ended${session.endedAt ? ` at ${formatClock(session.endedAt)}` : ""}. Marking is closed.`}
+          {left > 0 && (
+            <span className="block font-medium">
+              Parents will be told in {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
+            </span>
+          )}
+        </p>
+        {left > 0 ? (
+          <Button className="min-h-10 shrink-0 px-4 text-sm" onClick={onUndo}>
+            Undo
+          </Button>
+        ) : (
+          <Button variant="secondary" className="min-h-10 shrink-0 px-3 text-sm" onClick={onReopen}>
+            Reopen class
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

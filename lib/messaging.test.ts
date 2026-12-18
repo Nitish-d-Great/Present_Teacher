@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { planParentMessages, sentNote, type Recipient } from "./messaging";
+import { renderMessage } from "./templates";
 import type { Centre } from "./types";
 
 const centre: Centre = {
@@ -41,5 +42,17 @@ describe("sentNote", () => {
     );
     expect(sentNote([], "arrived", centre, student)).toBe("Saved. No message: parent hasn't connected Telegram");
     expect(sentNote([], "class_ended", centre, student)).toBe("Saved. This alert is switched off");
+  });
+});
+
+describe("reopen messages", () => {
+  const vars = { centre: "Sharma Classes", subject: "Maths", start: "4:00 PM" };
+  it("tells parents a cancelled class is back on", () => {
+    expect(renderMessage("cancel_undone", "en", vars)).toBe("Sharma Classes: Please ignore the earlier message. Today's Maths class (4:00 PM) is on as usual.");
+  });
+  it("tells parents an ended class hasn't ended, in both languages when set", () => {
+    const both = renderMessage("end_undone", "both", vars);
+    expect(both).toContain("Today's Maths class hasn't ended yet.");
+    expect(both).toContain("अभी समाप्त नहीं हुई है");
   });
 });

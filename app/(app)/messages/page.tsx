@@ -14,6 +14,8 @@ const TONES: Record<TemplateName, "green" | "amber" | "red" | "slate" | "blue"> 
   class_ended: "slate",
   class_cancelled: "amber",
   correction: "slate",
+  cancel_undone: "green",
+  end_undone: "slate",
 };
 
 function DeliveryStatus({ m }: { m: OutMessage }) {
