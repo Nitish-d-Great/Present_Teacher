@@ -125,6 +125,11 @@ export const sessions = pgTable(
     // When the class was ended or cancelled. Its "class ended/cancelled" messages carry the same created_at.
     endedAt: timestamp("ended_at", { withTimezone: true }),
     notArrivedSent: boolean("not_arrived_sent").notNull().default(false),
+    // A one-off time change for this day (null = the batch's usual time).
+    startTime: time("start_time"),
+    endTime: time("end_time"),
+    // When the time was changed. Its "class moved" messages carry the same created_at.
+    rescheduledAt: timestamp("rescheduled_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("sessions_batch_date_idx").on(t.batchId, t.date)],
 );

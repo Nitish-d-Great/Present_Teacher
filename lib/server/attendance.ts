@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { attendanceEvents, batches, batchStudents, centres, holidays, messages, sessions, students } from "@/db/schema";
-import { canUndo, classEndedRecipients, notArrivedDue, studentMark } from "@/lib/attendance";
+import { canUndo, classEndedRecipients, notArrivedDue, studentMark, withDayTimes } from "@/lib/attendance";
 import { planParentMessages, sentNote, type PlannedMessage } from "@/lib/messaging";
 import { dayOfWeekIST, formatClock, formatHM, minutesNowIST, todayIST } from "@/lib/time";
 import type { AttendanceEvent, Centre } from "@/lib/types";
@@ -10,8 +10,9 @@ import { renderMessage, type TemplateVars } from "@/lib/templates";
 import { toBatch, toCentre, toStudent } from "./data";
 import { UserError } from "./accounts";
 import { messageRows, recipientsFor } from "./recipients";
+import { alreadyTold, retractNotice, sendCorrection } from "./notices";
 
-async function getOrCreateSession(batchId: string, date: string) {
+export async function getOrCreateSession(batchId: string, date: string) {
   await db.insert(sessions).values({ batchId, date }).onConflictDoNothing({ target: [sessions.batchId, sessions.date] });
   const [s] = await db.select().from(sessions).where(and(eq(sessions.batchId, batchId), eq(sessions.date, date)));
   return s;
@@ -41,7 +42,8 @@ async function context(centreId: string, batchId: string, studentId?: string) {
   return {
     recipients,
     centre: toCentre(centreRow),
-    batch: toBatch(batchRow),
+    // With today's times, if the class was moved (used for messages and the Not arrived time).
+    batch: withDayTimes(toBatch(batchRow), { start: session.startTime?.slice(0, 5), end: session.endTime?.slice(0, 5) }),
     student: studentRows[0] ? toStudent(studentRows[0]) : null,
     session,
     events,
@@ -154,33 +156,14 @@ export async function reopenClass(centreId: string, batchId: string): Promise<st
   if (!reopened.length) throw new UserError("This class was just changed. Please try again");
   if (!session.endedAt) return "Class reopened";
 
-  // The closing messages are the ones created at the moment the class was closed.
-  const template = wasCancelled ? "class_cancelled" : "class_ended";
-  const sameClose = and(eq(messages.centreId, centreId), eq(messages.template, template), eq(messages.createdAt, session.endedAt));
-  // Not picked up for sending yet: delete them. (attempts > 0 means a send may be under way, so treat it as sent.)
-  await db.delete(messages).where(and(sameClose, eq(messages.status, "queued"), eq(messages.attempts, 0)));
-  const told = await db
-    .select()
-    .from(messages)
-    .where(and(sameClose, inArray(messages.status, ["queued", "sent", "delivered", "read"])));
+  // The closing messages are the ones stamped with the moment the class was closed.
+  const { told } = await retractNotice(centreId, wasCancelled ? "class_cancelled" : "class_ended", session.endedAt);
   if (!told.length) return "Class reopened. Parents weren't told it had " + (wasCancelled ? "been cancelled" : "ended");
 
   const fix = wasCancelled ? "cancel_undone" : "end_undone";
   const body = renderMessage(fix, centre.language, { centre: centre.name, subject: batch.subject, start: formatHM(batch.start) });
-  await db.insert(messages).values(
-    told.map((m) => ({
-      centreId,
-      studentId: m.studentId,
-      template: fix,
-      language: centre.language,
-      channel: m.channel,
-      toChatId: m.toChatId,
-      toLabel: m.toLabel,
-      body,
-    })),
-  );
-  const n = new Set(told.map((m) => m.studentId)).size;
-  return `Class reopened. ${n === 1 ? "1 parent who was" : `${n} parents who were`} already told will get a "please ignore" message`;
+  const n = await sendCorrection(centreId, centre.language, told, fix, body);
+  return `Class reopened. ${alreadyTold(n)}`;
 }
 
 /** Active (not archived) students in a batch. */
@@ -242,9 +225,18 @@ export async function runNotArrived(centreId?: string): Promise<number> {
     .where(and(eq(holidays.date, date), ...(centreId ? [eq(holidays.centreId, centreId)] : [])));
   const onHoliday = (b: typeof batches.$inferSelect) => offToday.some((h) => h.centreId === b.centreId && (h.batchId === null || h.batchId === b.id));
 
+  // Classes moved to another time today.
+  const moved = rows.length
+    ? await db
+        .select({ batchId: sessions.batchId, start: sessions.startTime, end: sessions.endTime })
+        .from(sessions)
+        .where(and(eq(sessions.date, date), isNotNull(sessions.startTime), inArray(sessions.batchId, rows.map((r) => r.b.id))))
+    : [];
+
   let sent = 0;
   for (const { b, c } of rows) {
-    const batch = toBatch(b);
+    const m = moved.find((x) => x.batchId === b.id);
+    const batch = withDayTimes(toBatch(b), m && { start: m.start?.slice(0, 5), end: m.end?.slice(0, 5) });
     const centre = toCentre(c);
     if (!batch.days.includes(dow) || !centre.alerts.not_arrived || onHoliday(b)) continue;
     if (!notArrivedDue(undefined, batch, centre.notArrivedDelayMin, mins)) continue;

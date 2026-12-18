@@ -2,21 +2,16 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { batches, batchStudents, centres, holidays, messages, students } from "@/db/schema";
-import { planParentMessages, type PlannedMessage } from "@/lib/messaging";
+import { planParentMessages } from "@/lib/messaging";
 import { renderMessage } from "@/lib/templates";
 import { dayOfWeekOf, formatShortDate, todayIST } from "@/lib/time";
 import type { HolidayInput } from "@/lib/types";
 import { UserError } from "./accounts";
 import { toBatch, toCentre, toStudent } from "./data";
 import { messageRows, recipientsFor } from "./recipients";
+import { alreadyTold, onePerChat, retractNotice, sendCorrection } from "./notices";
 
 const MAX_DAYS_AHEAD = 366;
-
-/** Keeps one message per parent chat: a parent with two children in the closed batches hears once. */
-function onePerChat(planned: PlannedMessage[]): PlannedMessage[] {
-  const seen = new Set<string>();
-  return planned.filter((p) => !seen.has(p.recipient.chatId) && seen.add(p.recipient.chatId));
-}
 
 const parents = (n: number) => (n === 1 ? "1 parent" : `${n} parents`);
 
@@ -76,10 +71,7 @@ export async function removeHoliday(centreId: string, holidayId: string): Promis
   if (!h) throw new UserError("Holiday not found");
   if (h.date < todayIST()) throw new UserError("Past holidays can't be removed");
 
-  const sameAdd = and(eq(messages.centreId, centreId), eq(messages.template, "holiday"), eq(messages.createdAt, h.createdAt));
-  // attempts > 0 means a send may be under way, so treat those as sent.
-  await db.delete(messages).where(and(sameAdd, eq(messages.status, "queued"), eq(messages.attempts, 0)));
-  const told = await db.select().from(messages).where(and(sameAdd, inArray(messages.status, ["queued", "sent", "delivered", "read"])));
+  const { told } = await retractNotice(centreId, "holiday", h.createdAt);
   await db.delete(holidays).where(eq(holidays.id, h.id));
   if (!told.length) return "Holiday removed. Parents weren't told about it";
 
@@ -89,19 +81,6 @@ export async function removeHoliday(centreId: string, holidayId: string): Promis
   ]);
   const centre = toCentre(centreRow);
   const body = renderMessage("holiday_undone", centre.language, { centre: centre.name, date: formatShortDate(h.date), subject: batchRow?.subject });
-  const seen = new Set<string>();
-  const fixes = told.filter((m) => m.toChatId && !seen.has(m.toChatId) && seen.add(m.toChatId));
-  await db.insert(messages).values(
-    fixes.map((m) => ({
-      centreId,
-      studentId: m.studentId,
-      template: "holiday_undone",
-      language: centre.language,
-      channel: m.channel,
-      toChatId: m.toChatId,
-      toLabel: m.toLabel,
-      body,
-    })),
-  );
-  return `Holiday removed. ${fixes.length === 1 ? "1 parent who was" : `${fixes.length} parents who were`} already told will get a "please ignore" message`;
+  const n = await sendCorrection(centreId, centre.language, told, "holiday_undone", body);
+  return `Holiday removed. ${alreadyTold(n)}`;
 }

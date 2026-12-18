@@ -72,3 +72,13 @@ describe("holiday messages", () => {
     expect(both).toContain("कक्षाएँ हमेशा की तरह होंगी");
   });
 });
+
+describe("time change messages", () => {
+  const v = { centre: "Sharma Classes", subject: "Maths", date: "Sat, 19 Dec", time: "5:00 PM–6:30 PM", start: "4:00 PM" };
+  it("says the new time and the usual one", () => {
+    expect(renderMessage("rescheduled", "en", v)).toBe("Sharma Classes: The Maths class on Sat, 19 Dec is moved to 5:00 PM–6:30 PM (usual time 4:00 PM).");
+  });
+  it("undo puts it back to the usual time", () => {
+    expect(renderMessage("reschedule_undone", "en", v)).toBe("Sharma Classes: Please ignore the earlier message. The Maths class on Sat, 19 Dec is at the usual time, 4:00 PM.");
+  });
+});
