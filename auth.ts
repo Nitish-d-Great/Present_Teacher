@@ -1,9 +1,12 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { AccountLockedError, verifyLogin } from "@/lib/server/accounts";
+import { AccountLockedError, CentreSuspendedError, verifyLogin } from "@/lib/server/accounts";
 
 class LockedSignin extends CredentialsSignin {
   code = "locked";
+}
+class SuspendedSignin extends CredentialsSignin {
+  code = "suspended";
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -25,6 +28,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return await verifyLogin(String(c?.loginId ?? ""), String(c?.password ?? ""));
         } catch (e) {
           if (e instanceof AccountLockedError) throw new LockedSignin();
+          if (e instanceof CentreSuspendedError) throw new SuspendedSignin();
           throw e;
         }
       },

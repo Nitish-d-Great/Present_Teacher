@@ -18,13 +18,13 @@ Also built while doing this section:
 - [x] **Consent.** Owners agree to the terms at sign-up; the centre confirms it has parents' permission when adding or importing students; parents tap "I agree" in the Telegram bot before they're connected. Each agreement is saved with its time.
 - [x] **Undo End class and Cancel class.** Parents are told after 2 minutes, with Undo until then; after that, Reopen class (same day) sends a short "please ignore" message.
 
-## 2. Owner and admin tools
+## 2. Owner and admin tools (done)
 
 - [x] **Owner dashboard.** Today's attendance across all batches, plus chronic absentees (for example, "missed 3 or more of the last 5 classes"). Built as two cards at the top of the owner's Today screen.
 - [x] **Holidays.** Mark a date as a holiday for one batch or for all of them. Parents get one message, and no "Not arrived" alerts go out.
-- [ ] **Reschedule a class.** A one-off time change, with parents told the new time.
-- [ ] **Change a student's batch, or move them up a class,** while keeping their attendance history.
-- [ ] **Admin panel (for the Present Teacher team).** See every centre, its usage and its trial or paid status, and suspend a centre if needed.
+- [x] **Reschedule a class.** A one-off time change, with parents told the new time.
+- [x] **Change a student's batch, or move them up a class,** while keeping their attendance history.
+- [x] **Admin panel (for the Present Teacher team).** See every centre, its usage and its trial or paid status, and suspend a centre if needed. At /admin, for logins listed in the ADMIN_EMAILS setting.
 
 ## 3. Parent engagement (this is what makes centres pay)
 

@@ -75,6 +75,8 @@ export async function createAccount(input: SignupInput): Promise<SessionUser> {
 }
 
 export class AccountLockedError extends Error {}
+/** The centre was suspended by the Present Teacher team. Only raised after a correct password. */
+export class CentreSuspendedError extends Error {}
 
 /** Checks a password. Returns the user, null for wrong details, or throws AccountLockedError. */
 export async function verifyLogin(loginId: string, password: string): Promise<SessionUser | null> {
@@ -105,6 +107,8 @@ export async function verifyLogin(loginId: string, password: string): Promise<Se
   }
 
   if (attempt) await db.delete(loginAttempts).where(eq(loginAttempts.identifier, id.value));
+  const [centre] = await db.select({ status: centres.status }).from(centres).where(eq(centres.id, user.centreId));
+  if (centre?.status === "suspended") throw new CentreSuspendedError();
   return { id: user.id, name: user.name ?? "", centreId: user.centreId };
 }
 

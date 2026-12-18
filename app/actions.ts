@@ -32,7 +32,7 @@ import * as holidays from "@/lib/server/holidays";
 import * as reschedule from "@/lib/server/reschedule";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { users } from "@/db/schema";
+import { centres, users } from "@/db/schema";
 import { deliverQueued } from "@/lib/server/delivery";
 import type { ReportData } from "@/lib/reports";
 import type {
@@ -59,10 +59,12 @@ async function currentUser(): Promise<Ctx | null> {
   const session = await auth();
   const u = session?.user;
   if (!u?.id || !u.centreId) return null;
+  // A suspended centre's users are logged out at their next action.
   const [row] = await db
     .select({ role: users.role })
     .from(users)
-    .where(and(eq(users.id, u.id), eq(users.centreId, u.centreId), isNull(users.disabledAt)));
+    .innerJoin(centres, eq(centres.id, users.centreId))
+    .where(and(eq(users.id, u.id), eq(users.centreId, u.centreId), isNull(users.disabledAt), eq(centres.status, "active")));
   if (!row) return null;
   return { userId: u.id, centreId: u.centreId, role: row.role === "owner" ? "owner" : "tutor" };
 }
@@ -103,6 +105,9 @@ async function signInAndLoad(loginId: string, password: string): Promise<ActionR
   } catch (e) {
     if (e instanceof CredentialsSignin && e.code === "locked") {
       return { error: "Too many wrong attempts. Please wait 15 minutes and try again." };
+    }
+    if (e instanceof CredentialsSignin && e.code === "suspended") {
+      return { error: "This centre's account is paused. Please contact Present Teacher support." };
     }
     if (e instanceof AuthError) return { error: "Wrong email/mobile number or password" };
     throw e;
