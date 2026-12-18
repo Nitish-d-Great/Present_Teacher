@@ -1,12 +1,12 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { attendanceEvents, batches, batchStudents, centres, messages, sessions, students } from "@/db/schema";
 import { canUndo, classEndedRecipients, notArrivedDue, studentMark } from "@/lib/attendance";
 import { planParentMessages, sentNote, type PlannedMessage } from "@/lib/messaging";
 import { dayOfWeekIST, formatClock, formatHM, minutesNowIST, todayIST } from "@/lib/time";
 import type { AttendanceEvent, Centre } from "@/lib/types";
-import type { TemplateVars } from "@/lib/templates";
+import { renderMessage, type TemplateVars } from "@/lib/templates";
 import { toBatch, toCentre, toStudent } from "./data";
 import { UserError } from "./accounts";
 import { messageRows, recipientsFor } from "./recipients";
@@ -112,26 +112,75 @@ export async function endClass(centreId: string, batchId: string): Promise<strin
 
   const roster = await batchRoster(batch.id);
   const ids = new Set(classEndedRecipients(events, roster.map((s) => s.id)));
-  const n = await notifyParents(centreId, centre, roster.filter((s) => ids.has(s.id)), "class_ended", {
+  const n = await notifyParents(centreId, centre, roster.filter((s) => ids.has(s.id)), "class_ended", now, {
     subject: batch.subject,
     time: formatClock(now),
   });
-  return `Class ended. ${notified(n)}`;
+  return `Class ended. ${willNotify(n)}`;
 }
 
 /** Cancels today's class and tells the parents of every student in the batch. */
 export async function cancelClass(centreId: string, batchId: string): Promise<string> {
   const { centre, batch, session } = await context(centreId, batchId);
+  const now = new Date();
   const closed = await db
     .update(sessions)
-    .set({ status: "cancelled" })
+    .set({ status: "cancelled", endedAt: now })
     .where(and(eq(sessions.id, session.id), eq(sessions.status, "scheduled")))
     .returning({ id: sessions.id });
   if (!closed.length) throw new UserError("This class is already closed");
 
   const roster = await batchRoster(batch.id);
-  const n = await notifyParents(centreId, centre, roster, "class_cancelled", { subject: batch.subject, start: formatHM(batch.start) });
-  return `Today's class cancelled. ${notified(n)}`;
+  const n = await notifyParents(centreId, centre, roster, "class_cancelled", now, { subject: batch.subject, start: formatHM(batch.start) });
+  return `Today's class cancelled. ${willNotify(n)}`;
+}
+
+/**
+ * Reopens today's class after a wrong "End class" or "Cancel class". Messages still waiting are deleted,
+ * so those parents never hear about it; parents who were already told get a short "please ignore" message.
+ */
+export async function reopenClass(centreId: string, batchId: string): Promise<string> {
+  const { centre, batch, session } = await context(centreId, batchId);
+  if (session.status === "scheduled") throw new UserError("This class is already open");
+  const wasCancelled = session.status === "cancelled";
+
+  // If the "Not arrived" time passed while the class was closed, don't send those alerts late.
+  const skipNotArrived = session.notArrivedSent || notArrivedDue(undefined, batch, centre.notArrivedDelayMin, minutesNowIST());
+  const reopened = await db
+    .update(sessions)
+    .set({ status: "scheduled", endedAt: null, notArrivedSent: skipNotArrived })
+    .where(and(eq(sessions.id, session.id), eq(sessions.status, session.status)))
+    .returning({ id: sessions.id });
+  if (!reopened.length) throw new UserError("This class was just changed. Please try again");
+  if (!session.endedAt) return "Class reopened";
+
+  // The closing messages are the ones created at the moment the class was closed.
+  const template = wasCancelled ? "class_cancelled" : "class_ended";
+  const sameClose = and(eq(messages.centreId, centreId), eq(messages.template, template), eq(messages.createdAt, session.endedAt));
+  // Not picked up for sending yet: delete them. (attempts > 0 means a send may be under way, so treat it as sent.)
+  await db.delete(messages).where(and(sameClose, eq(messages.status, "queued"), eq(messages.attempts, 0)));
+  const told = await db
+    .select()
+    .from(messages)
+    .where(and(sameClose, inArray(messages.status, ["queued", "sent", "delivered", "read"])));
+  if (!told.length) return "Class reopened. Parents weren't told it had " + (wasCancelled ? "been cancelled" : "ended");
+
+  const fix = wasCancelled ? "cancel_undone" : "end_undone";
+  const body = renderMessage(fix, centre.language, { centre: centre.name, subject: batch.subject, start: formatHM(batch.start) });
+  await db.insert(messages).values(
+    told.map((m) => ({
+      centreId,
+      studentId: m.studentId,
+      template: fix,
+      language: centre.language,
+      channel: m.channel,
+      toChatId: m.toChatId,
+      toLabel: m.toLabel,
+      body,
+    })),
+  );
+  const n = new Set(told.map((m) => m.studentId)).size;
+  return `Class reopened. ${n === 1 ? "1 parent who was" : `${n} parents who were`} already told will get a "please ignore" message`;
 }
 
 /** Active (not archived) students in a batch. */
@@ -150,15 +199,18 @@ async function notifyParents(
   centre: Centre,
   roster: (typeof students.$inferSelect)[],
   template: "class_ended" | "class_cancelled",
+  closedAt: Date,
   vars: Omit<TemplateVars, "centre" | "student">,
 ): Promise<number> {
   const recipients = await recipientsFor(roster.map((s) => s.id));
   const planned = roster.flatMap((s) => planParentMessages(centre, template, toStudent(s), vars, recipients.get(s.id) ?? []));
-  if (planned.length) await db.insert(messages).values(messageRows(centreId, centre.language, planned));
+  // Stamped with the close time, so reopening the class can find exactly these messages.
+  if (planned.length) await db.insert(messages).values(messageRows(centreId, centre.language, planned, closedAt));
   return new Set(planned.map((p) => p.studentId)).size;
 }
 
-const notified = (n: number) => `${n} parent${n === 1 ? "" : "s"} notified`;
+const willNotify = (n: number) =>
+  n ? `${n} parent${n === 1 ? "" : "s"} will be told in 2 minutes. Tap Undo if this was a mistake` : "No parents to tell";
 
 /**
  * Sends "Not arrived" for batches that started `delay` minutes ago. Safe to run as often as you like:

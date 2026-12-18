@@ -19,8 +19,9 @@ export async function recipientsFor(studentIds: string[]): Promise<Map<string, R
 }
 
 /** Rows for the messages table; they start as "queued" and the delivery step sends them. */
-export function messageRows(centreId: string, language: string, planned: PlannedMessage[]) {
+export function messageRows(centreId: string, language: string, planned: PlannedMessage[], createdAt?: Date) {
   return planned.map((m) => ({
+    ...(createdAt ? { createdAt } : {}),
     centreId,
     studentId: m.studentId,
     template: m.template,

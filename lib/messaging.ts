@@ -34,6 +34,8 @@ const LABELS: Record<TemplateName, string> = {
   class_ended: "Class ended",
   class_cancelled: "Class cancelled",
   correction: "Correction",
+  cancel_undone: "Class back on",
+  end_undone: "Class reopened",
 };
 
 /** The toast shown after marking: says who was messaged, or why nobody was. */
