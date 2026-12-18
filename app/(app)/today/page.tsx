@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
-import { dayOfWeekIST, formatHM, formatLongDate, minutesNowIST, toMinutes, todayIST } from "@/lib/time";
-import { sessionKey, studentMark } from "@/lib/attendance";
+import { dayOfWeekIST, formatHM, formatLongDate, formatShortDate, minutesNowIST, toMinutes, todayIST } from "@/lib/time";
+import { holidayFor, sessionKey, studentMark } from "@/lib/attendance";
 import { Badge, Button, Card } from "@/components/ui";
 
 export default function TodayPage() {
@@ -20,8 +20,27 @@ export default function TodayPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold text-slate-900">Today</h1>
-      <p className="mb-4 text-sm text-slate-600">{formatLongDate(now)}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Today</h1>
+          <p className="mb-4 text-sm text-slate-600">{formatLongDate(now)}</p>
+        </div>
+        {data.batches.length > 0 && (
+          <Link href="/holidays" className="shrink-0 rounded-lg px-2 py-1 text-sm font-medium text-emerald-700">
+            🏖 Holidays
+          </Link>
+        )}
+      </div>
+
+      {(() => {
+        const next = data.holidays.find((h) => h.batchId === null && h.date > date);
+        return next ? (
+          <p className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-800">
+            Next holiday: {formatShortDate(next.date)}
+            {next.reason ? ` (${next.reason})` : ""}
+          </p>
+        ) : null;
+      })()}
 
       {data.batches.length === 0 && (
         <Card className="space-y-3 text-center">
@@ -50,8 +69,10 @@ export default function TodayPage() {
           const started = mins >= toMinutes(b.start);
           const over = mins >= toMinutes(b.end);
 
+          const holiday = holidayFor(data.holidays, b.id, date);
           let badge = <Badge>Upcoming</Badge>;
-          if (session?.status === "cancelled") badge = <Badge tone="red">Cancelled</Badge>;
+          if (holiday) badge = <Badge tone="blue">Holiday{holiday.reason ? ` · ${holiday.reason}` : ""}</Badge>;
+          else if (session?.status === "cancelled") badge = <Badge tone="red">Cancelled</Badge>;
           else if (session?.status === "ended") badge = <Badge tone="slate">Ended</Badge>;
           else if (started && !over) badge = <Badge tone="green">In progress</Badge>;
           else if (over) badge = <Badge tone="amber">Not ended</Badge>;

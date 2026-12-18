@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
-import { canUndo, closeNoticeLeft, sessionKey, studentMark } from "@/lib/attendance";
+import { canUndo, closeNoticeLeft, holidayFor, sessionKey, studentMark } from "@/lib/attendance";
 import { dayOfWeekIST, formatClock, formatHM, todayIST } from "@/lib/time";
 import { Badge, Button, Sheet } from "@/components/ui";
 import { AddStudentForm } from "@/components/AddStudentForm";
@@ -32,7 +32,9 @@ export default function SessionPage() {
   const session = data.sessions[sessionKey(batch.id, todayIST(now))];
   const events = session?.events ?? [];
   const status = session?.status ?? "scheduled";
-  const open = status === "scheduled";
+  const holiday = holidayFor(data.holidays, batch.id, todayIST(now));
+  // A holiday closes marking, unless the class had already started being marked.
+  const open = status === "scheduled" && (!holiday || events.length > 0);
   const scheduledToday = batch.days.includes(dayOfWeekIST(now));
   const roster = data.students
     .filter((s) => !s.archived && s.batchIds.includes(batch.id))
@@ -73,7 +75,15 @@ export default function SessionPage() {
           This batch isn&apos;t scheduled today, but you can still mark attendance.
         </p>
       )}
-      {!open && session && (
+      {holiday && events.length === 0 && (
+        <p className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-800">
+          Today is a holiday{holiday.reason ? ` (${holiday.reason})` : ""}. No class, and no &quot;Not arrived&quot; alerts.{" "}
+          <Link href="/holidays" className="font-semibold underline">
+            Holidays
+          </Link>
+        </p>
+      )}
+      {!open && session && status !== "scheduled" && (
         <ClosedBanner session={session} onUndo={() => reopenClass(batch.id)} onReopen={() => setConfirm("reopen")} onWindowEnd={sendDueNow} />
       )}
       {open && (

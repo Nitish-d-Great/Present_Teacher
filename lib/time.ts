@@ -56,6 +56,16 @@ export function formatClock(d: Date | string): string {
     .toUpperCase();
 }
 
+/** "Sat, 7 Nov" for a YYYY-MM-DD date. */
+export function formatShortDate(ymd: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${ymd}T00:00:00Z`));
+}
+
+/** Day of the week (0 = Sunday) of a YYYY-MM-DD date. */
+export function dayOfWeekOf(ymd: string): number {
+  return new Date(`${ymd}T00:00:00Z`).getUTCDay();
+}
+
 /** "Monday, 7 December" */
 export function formatLongDate(d = new Date()): string {
   return new Intl.DateTimeFormat("en-IN", {
