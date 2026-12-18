@@ -1,4 +1,4 @@
-import type { AttendanceEvent, Batch, Session } from "./types";
+import type { AttendanceEvent, Batch, Holiday, Session } from "./types";
 import { toMinutes } from "./time";
 
 export const UNDO_WINDOW_MS = 10 * 60 * 1000;
@@ -8,7 +8,7 @@ export const UNDO_WINDOW_MS = 10 * 60 * 1000;
  * so a wrong tap can be undone without parents ever knowing.
  */
 export const CLOSE_NOTICE_DELAY_MS = 2 * 60 * 1000;
-export const HELD_TEMPLATES = ["class_ended", "class_cancelled"] as const;
+export const HELD_TEMPLATES = ["class_ended", "class_cancelled", "holiday"] as const;
 
 /** Milliseconds left before parents are told a class ended or was cancelled (0 once they have been, or if it's open). */
 export function closeNoticeLeft(session: Pick<Session, "status" | "endedAt"> | undefined, now: Date): number {
@@ -52,6 +52,11 @@ export function notArrivedDue(
   if (session && (session.status !== "scheduled" || session.notArrivedSent)) return false;
   const due = toMinutes(batch.start) + delayMin;
   return nowMinutes >= due && nowMinutes < toMinutes(batch.end);
+}
+
+/** The holiday that applies to this batch on this date, if any (a whole-centre one counts for every batch). */
+export function holidayFor(holidays: Holiday[], batchId: string, date: string): Holiday | undefined {
+  return holidays.find((h) => h.date === date && (h.batchId === null || h.batchId === batchId));
 }
 
 export function sessionKey(batchId: string, date: string): string {

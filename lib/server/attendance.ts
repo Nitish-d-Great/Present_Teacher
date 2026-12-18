@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { attendanceEvents, batches, batchStudents, centres, messages, sessions, students } from "@/db/schema";
+import { attendanceEvents, batches, batchStudents, centres, holidays, messages, sessions, students } from "@/db/schema";
 import { canUndo, classEndedRecipients, notArrivedDue, studentMark } from "@/lib/attendance";
 import { planParentMessages, sentNote, type PlannedMessage } from "@/lib/messaging";
 import { dayOfWeekIST, formatClock, formatHM, minutesNowIST, todayIST } from "@/lib/time";
@@ -235,11 +235,18 @@ export async function runNotArrived(centreId?: string): Promise<number> {
       ),
     );
 
+  // No "Not arrived" on a holiday (for the batch, or for the whole centre).
+  const offToday = await db
+    .select({ centreId: holidays.centreId, batchId: holidays.batchId })
+    .from(holidays)
+    .where(and(eq(holidays.date, date), ...(centreId ? [eq(holidays.centreId, centreId)] : [])));
+  const onHoliday = (b: typeof batches.$inferSelect) => offToday.some((h) => h.centreId === b.centreId && (h.batchId === null || h.batchId === b.id));
+
   let sent = 0;
   for (const { b, c } of rows) {
     const batch = toBatch(b);
     const centre = toCentre(c);
-    if (!batch.days.includes(dow) || !centre.alerts.not_arrived) continue;
+    if (!batch.days.includes(dow) || !centre.alerts.not_arrived || onHoliday(b)) continue;
     if (!notArrivedDue(undefined, batch, centre.notArrivedDelayMin, mins)) continue;
 
     const session = await getOrCreateSession(batch.id, date);

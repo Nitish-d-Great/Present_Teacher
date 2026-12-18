@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { studentMark, canUndo, classEndedRecipients, notArrivedDue, closeNoticeLeft, CLOSE_NOTICE_DELAY_MS } from "./attendance";
+import { studentMark, canUndo, classEndedRecipients, notArrivedDue, closeNoticeLeft, CLOSE_NOTICE_DELAY_MS, holidayFor } from "./attendance";
 import { parseLoginId, passwordProblem } from "./validation";
 import type { AttendanceEvent, Batch, Session } from "./types";
 
@@ -84,5 +84,21 @@ describe("closeNoticeLeft (2-minute undo before parents are told)", () => {
     expect(closeNoticeLeft({ status: "scheduled", endedAt: null }, at(0))).toBe(0);
     expect(closeNoticeLeft({ status: "cancelled", endedAt: null }, at(0))).toBe(0);
     expect(closeNoticeLeft(undefined, at(0))).toBe(0);
+  });
+});
+
+describe("holidayFor", () => {
+  const hols = [
+    { id: "1", date: "2026-12-25", batchId: null, reason: "Christmas", createdAt: "" },
+    { id: "2", date: "2026-12-26", batchId: "b1", reason: null, createdAt: "" },
+  ];
+  it("a whole-centre holiday applies to every batch", () => {
+    expect(holidayFor(hols, "b1", "2026-12-25")?.id).toBe("1");
+    expect(holidayFor(hols, "b9", "2026-12-25")?.id).toBe("1");
+  });
+  it("a batch holiday applies only to that batch", () => {
+    expect(holidayFor(hols, "b1", "2026-12-26")?.id).toBe("2");
+    expect(holidayFor(hols, "b2", "2026-12-26")).toBeUndefined();
+    expect(holidayFor(hols, "b1", "2026-12-27")).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { attendanceEvents, batches, batchStudents, centres, messages, parentLinks, sessions, students, users } from "@/db/schema";
+import { attendanceEvents, batches, batchStudents, centres, holidays, messages, parentLinks, sessions, students, users } from "@/db/schema";
 import { sessionKey } from "@/lib/attendance";
 import { todayIST } from "@/lib/time";
 import type { AppState, Batch, Centre, CentreData, Session, Student } from "@/lib/types";
@@ -47,7 +47,7 @@ export function toStudent(row: typeof students.$inferSelect, batchIds: string[] 
 /** Loads everything the screens need for one centre. Every query is filtered by centre. */
 export async function loadCentreData(centreId: string): Promise<CentreData> {
   const date = todayIST();
-  const [[centreRow], batchRows, studentRows, links, sessionRows, messageRows, linkCounts, staffRows] = await Promise.all([
+  const [[centreRow], batchRows, studentRows, links, sessionRows, messageRows, linkCounts, staffRows, holidayRows] = await Promise.all([
     db.select().from(centres).where(eq(centres.id, centreId)),
     db.select().from(batches).where(eq(batches.centreId, centreId)),
     db.select().from(students).where(eq(students.centreId, centreId)),
@@ -75,6 +75,11 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
       .where(and(eq(students.centreId, centreId), eq(parentLinks.active, true)))
       .groupBy(parentLinks.studentId),
     db.select({ id: users.id, name: users.name }).from(users).where(eq(users.centreId, centreId)),
+    db
+      .select()
+      .from(holidays)
+      .where(and(eq(holidays.centreId, centreId), gte(holidays.date, date)))
+      .orderBy(asc(holidays.date)),
   ]);
   const linked = new Map(linkCounts.map((l) => [l.studentId, l.n]));
   if (!centreRow) throw new Error("Centre not found");
@@ -126,6 +131,7 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
       error: m.error,
     })),
     staffNames: Object.fromEntries(staffRows.map((u) => [u.id, u.name ?? ""])),
+    holidays: holidayRows.map((h) => ({ id: h.id, date: h.date, batchId: h.batchId, reason: h.reason, createdAt: h.createdAt.toISOString() })),
   };
 }
 

@@ -1,7 +1,7 @@
 export type Lang = "en" | "hi" | "both";
 export type OptIn = "pending" | "confirmed" | "opted_out" | "no_whatsapp";
 export type AlertKey = "arrived" | "not_arrived" | "left_early" | "class_ended" | "class_cancelled";
-export type TemplateName = AlertKey | "opt_in" | "correction" | "cancel_undone" | "end_undone";
+export type TemplateName = AlertKey | "opt_in" | "correction" | "cancel_undone" | "end_undone" | "holiday" | "holiday_undone";
 
 /** The signed-in tutor, as the screens see it (never includes the password hash). */
 export type Role = "owner" | "tutor";
@@ -90,6 +90,22 @@ export type BatchParentLinks = {
   links: Record<string, string>; // student id → link (empty when Telegram isn't set up)
 };
 
+/** A day with no class, for one batch or (batchId null) the whole centre. */
+export type Holiday = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  batchId: string | null;
+  reason: string | null;
+  createdAt: string;
+};
+
+export type HolidayInput = {
+  date: string;
+  batchId: string | null;
+  reason: string;
+  notifyParents: boolean;
+};
+
 /** Everything that belongs to one coaching centre (today's sessions and recent messages only). */
 export type CentreData = {
   centre: Centre;
@@ -98,6 +114,7 @@ export type CentreData = {
   sessions: Record<string, Session>; // key: `${batchId}:${date}`
   messages: OutMessage[];
   staffNames: Record<string, string>; // user id → name, to show who made each mark (includes removed staff)
+  holidays: Holiday[]; // today and later
 };
 
 export type AppState = { account: ClientAccount; data: CentreData } | null;

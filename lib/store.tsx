@@ -7,7 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as actions from "@/app/actions";
 import { planStudentImport, type ImportPlan } from "./studentImport";
-import type { ActionResult, AppState, BatchInput, CentreSettingsInput, NewStudentInput, OptIn, SignupInput, StaffInput } from "./types";
+import type { ActionResult, AppState, BatchInput, CentreSettingsInput, HolidayInput, NewStudentInput, OptIn, SignupInput, StaffInput } from "./types";
 
 export type ImportPreview = ImportPlan & { unknownBatches: string[] };
 export type { NewStudentInput };
@@ -126,6 +126,10 @@ function useStoreValue() {
   const cancelClass = useCallback((b: string) => once(`end:${b}`, () => actions.cancelClassAction(b)), [once]);
   const reopenClass = useCallback((b: string) => once(`end:${b}`, () => actions.reopenClassAction(b)), [once]);
 
+  // ----- holidays (owner) -----
+  const addHoliday = useCallback((input: HolidayInput) => formAction(() => actions.addHolidayAction(input)), [formAction]);
+  const removeHoliday = useCallback((id: string) => once(`holiday:${id}`, () => actions.removeHolidayAction(id)), [once]);
+
   // Not arrived alerts, checked while the app is open (a server scheduler will do this for all centres).
   const signedIn = !!state;
   const check = useCallback(async () => {
@@ -208,6 +212,8 @@ function useStoreValue() {
     endClass,
     cancelClass,
     reopenClass,
+    addHoliday,
+    removeHoliday,
     /** Sends anything now due (e.g. the moment a class's 2-minute undo window ends). */
     sendDueNow: check,
     addStudent,

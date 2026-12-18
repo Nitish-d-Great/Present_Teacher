@@ -6,7 +6,11 @@ export type TemplateVars = {
   subject?: string;
   time?: string;
   start?: string;
+  date?: string; // e.g. "Sat, 7 Nov"
+  reason?: string; // e.g. "Diwali"
 };
+
+const why = (v: TemplateVars) => (v.reason ? ` (${v.reason})` : "");
 
 // Wording matches the six templates in the MVP plan (to be approved by Meta as "utility").
 const TEMPLATES: Record<TemplateName, { en: (v: TemplateVars) => string; hi: (v: TemplateVars) => string }> = {
@@ -43,6 +47,19 @@ const TEMPLATES: Record<TemplateName, { en: (v: TemplateVars) => string; hi: (v:
     en: (v) => `${v.centre}: Please ignore the earlier message. Today's ${v.subject} class hasn't ended yet.`,
     hi: (v) => `${v.centre}: कृपया पिछला संदेश अनदेखा करें। आज की ${v.subject} की कक्षा अभी समाप्त नहीं हुई है।`,
   },
+  // A holiday for the whole centre (no subject) or for one batch (subject set).
+  holiday: {
+    en: (v) =>
+      v.subject ? `${v.centre}: No ${v.subject} class on ${v.date}${why(v)}.` : `${v.centre}: No classes on ${v.date}${why(v)}. The centre is closed that day.`,
+    hi: (v) =>
+      v.subject
+        ? `${v.centre}: ${v.date}${why(v)} को ${v.subject} की कक्षा नहीं होगी।`
+        : `${v.centre}: ${v.date}${why(v)} को कोई कक्षा नहीं होगी। उस दिन सेंटर बंद रहेगा।`,
+  },
+  holiday_undone: {
+    en: (v) => `${v.centre}: Please ignore the earlier message. ${v.subject ? `The ${v.subject} class` : "Classes"} on ${v.date} will happen as usual.`,
+    hi: (v) => `${v.centre}: कृपया पिछला संदेश अनदेखा करें। ${v.date} को ${v.subject ? `${v.subject} की कक्षा` : "कक्षाएँ"} हमेशा की तरह होंगी।`,
+  },
   correction: {
     en: (v) => `${v.centre}: Please ignore the earlier message about ${v.student}. It was sent by mistake.`,
     hi: (v) => `${v.centre}: ${v.student} के बारे में पिछला संदेश गलती से गया था, कृपया अनदेखा करें।`,
@@ -66,4 +83,6 @@ export const TEMPLATE_LABELS: Record<TemplateName, string> = {
   correction: "Correction",
   cancel_undone: "Class back on",
   end_undone: "Class reopened",
+  holiday: "Holiday",
+  holiday_undone: "Holiday removed",
 };

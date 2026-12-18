@@ -191,3 +191,21 @@ export const loginAttempts = pgTable("login_attempts", {
   failures: integer("failures").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
 });
+
+/**
+ * A day off: no class for one batch (batchId) or for the whole centre (batchId null).
+ * Parents are told once when it's added; their messages carry the same created_at, so removing it finds them.
+ */
+export const holidays = pgTable(
+  "holidays",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    centreId: uuid("centre_id").notNull().references(() => centres.id),
+    date: date("date").notNull(),
+    batchId: uuid("batch_id").references(() => batches.id),
+    reason: text("reason"),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("holidays_centre_date_idx").on(t.centreId, t.date)],
+);

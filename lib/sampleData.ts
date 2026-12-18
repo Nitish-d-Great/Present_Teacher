@@ -11,7 +11,7 @@ export function newCentre(name: string, city: string, language: Centre["language
 }
 
 export function emptyCentreData(centre: Centre): CentreData {
-  return { centre, batches: [], students: [], sessions: {}, messages: [], staffNames: {} };
+  return { centre, batches: [], students: [], sessions: {}, messages: [], staffNames: {}, holidays: [] };
 }
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
