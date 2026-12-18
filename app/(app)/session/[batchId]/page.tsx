@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
 import { canUndo, closeNoticeLeft, sessionKey, studentMark } from "@/lib/attendance";
@@ -13,7 +13,7 @@ import type { Session, Student } from "@/lib/types";
 
 export default function SessionPage() {
   const { batchId } = useParams<{ batchId: string }>();
-  const { data, account, markIn, markOutEarly, undo, endClass, cancelClass, reopenClass, addStudent } = useStore();
+  const { data, account, markIn, markOutEarly, undo, endClass, cancelClass, reopenClass, sendDueNow, addStudent } = useStore();
   const now = useNow(15_000);
   const [selected, setSelected] = useState<Student | null>(null);
   const [confirm, setConfirm] = useState<"end" | "cancel" | "reopen" | null>(null);
@@ -74,7 +74,7 @@ export default function SessionPage() {
         </p>
       )}
       {!open && session && (
-        <ClosedBanner session={session} onUndo={() => reopenClass(batch.id)} onReopen={() => setConfirm("reopen")} />
+        <ClosedBanner session={session} onUndo={() => reopenClass(batch.id)} onReopen={() => setConfirm("reopen")} onWindowEnd={sendDueNow} />
       )}
       {open && (
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -272,9 +272,33 @@ export default function SessionPage() {
 }
 
 /** Shown once the class is ended or cancelled: Undo while parents haven't been told yet, then Reopen. */
-function ClosedBanner({ session, onUndo, onReopen }: { session: Session; onUndo: () => void; onReopen: () => void }) {
+function ClosedBanner({
+  session,
+  onUndo,
+  onReopen,
+  onWindowEnd,
+}: {
+  session: Session;
+  onUndo: () => void;
+  onReopen: () => void;
+  onWindowEnd: () => void;
+}) {
   const now = useNow(1000);
   const left = closeNoticeLeft(session, now);
+  // When the countdown reaches 0, send the waiting messages straight away instead of waiting for the next check.
+  // (A second later, so the server's clock is surely past the 2 minutes too.)
+  const counting = left > 0;
+  const onEnd = useRef(onWindowEnd);
+  onEnd.current = onWindowEnd;
+  const wasCounting = useRef(counting);
+  useEffect(() => {
+    if (counting) wasCounting.current = true;
+    else if (wasCounting.current) {
+      wasCounting.current = false;
+      const t = window.setTimeout(() => onEnd.current(), 1500);
+      return () => window.clearTimeout(t);
+    }
+  }, [counting]);
   const cancelled = session.status === "cancelled";
   const secs = Math.ceil(left / 1000);
   return (
