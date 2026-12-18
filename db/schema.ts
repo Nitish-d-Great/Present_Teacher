@@ -111,8 +111,26 @@ export const batchStudents = pgTable(
   {
     batchId: uuid("batch_id").notNull().references(() => batches.id),
     studentId: uuid("student_id").notNull().references(() => students.id),
+    // The day they joined this batch (IST). Null = since the student was added.
+    joinedOn: date("joined_on"),
   },
   (t) => [primaryKey({ columns: [t.batchId, t.studentId] })],
+);
+
+/**
+ * Batches a student used to be in. When a student leaves a batch (moved to another, or moved up a class),
+ * the row leaves batch_students and is kept here, so reports for those days still count them.
+ */
+export const batchHistory = pgTable(
+  "batch_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    batchId: uuid("batch_id").notNull().references(() => batches.id),
+    studentId: uuid("student_id").notNull().references(() => students.id),
+    joinedOn: date("joined_on"), // null = since the student was added
+    leftOn: date("left_on").notNull(), // first day they were no longer in the batch
+  },
+  (t) => [index("batch_history_student_idx").on(t.studentId)],
 );
 
 export const sessions = pgTable(
@@ -125,6 +143,11 @@ export const sessions = pgTable(
     // When the class was ended or cancelled. Its "class ended/cancelled" messages carry the same created_at.
     endedAt: timestamp("ended_at", { withTimezone: true }),
     notArrivedSent: boolean("not_arrived_sent").notNull().default(false),
+    // A one-off time change for this day (null = the batch's usual time).
+    startTime: time("start_time"),
+    endTime: time("end_time"),
+    // When the time was changed. Its "class moved" messages carry the same created_at.
+    rescheduledAt: timestamp("rescheduled_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("sessions_batch_date_idx").on(t.batchId, t.date)],
 );

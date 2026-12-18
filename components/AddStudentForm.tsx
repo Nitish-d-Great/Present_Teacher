@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, CheckField, ErrorText, Field } from "@/components/ui";
 import type { Batch, NewStudentInput } from "@/lib/types";
 
-function BatchPicker({ batches, value, onChange }: { batches: Batch[]; value: string[]; onChange: (ids: string[]) => void }) {
+export function BatchPicker({ batches, value, onChange }: { batches: Batch[]; value: string[]; onChange: (ids: string[]) => void }) {
   if (!batches.length) return <p className="text-sm text-slate-500">No batches yet. Create batches first to assign students.</p>;
   return (
     <div>

@@ -5,19 +5,21 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
-import { canUndo, closeNoticeLeft, holidayFor, sessionKey, studentMark } from "@/lib/attendance";
+import { canUndo, closeNoticeLeft, holidayFor, isMoved, sessionKey, studentMark, withDayTimes } from "@/lib/attendance";
 import { dayOfWeekIST, formatClock, formatHM, todayIST } from "@/lib/time";
 import { Badge, Button, Sheet } from "@/components/ui";
 import { AddStudentForm } from "@/components/AddStudentForm";
+import { RescheduleSheet } from "@/components/RescheduleSheet";
 import type { Session, Student } from "@/lib/types";
 
 export default function SessionPage() {
   const { batchId } = useParams<{ batchId: string }>();
-  const { data, account, markIn, markOutEarly, undo, endClass, cancelClass, reopenClass, sendDueNow, addStudent } = useStore();
+  const { data, account, isOwner, markIn, markOutEarly, undo, endClass, cancelClass, reopenClass, sendDueNow, addStudent, undoReschedule } = useStore();
   const now = useNow(15_000);
   const [selected, setSelected] = useState<Student | null>(null);
   const [confirm, setConfirm] = useState<"end" | "cancel" | "reopen" | null>(null);
   const [adding, setAdding] = useState(false);
+  const [moving, setMoving] = useState(false);
 
   if (!data) return null;
   const batch = data.batches.find((b) => b.id === batchId);
@@ -36,6 +38,7 @@ export default function SessionPage() {
   // A holiday closes marking, unless the class had already started being marked.
   const open = status === "scheduled" && (!holiday || events.length > 0);
   const scheduledToday = batch.days.includes(dayOfWeekIST(now));
+  const dayBatch = withDayTimes(batch, session);
   const roster = data.students
     .filter((s) => !s.archived && s.batchIds.includes(batch.id))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -58,8 +61,26 @@ export default function SessionPage() {
         <div className="min-w-0">
           <h1 className="truncate text-xl font-bold text-slate-900">{batch.name}</h1>
           <p className="text-sm text-slate-600">
-            {batch.subject} · {formatHM(batch.start)}–{formatHM(batch.end)}
+            {batch.subject} · {formatHM(dayBatch.start)}–{formatHM(dayBatch.end)}
           </p>
+          {isMoved(session) && (
+            <p className="text-xs font-medium text-sky-700">
+              Time changed today (usually {formatHM(batch.start)}){" "}
+              {isOwner && status === "scheduled" && (
+                <button
+                  className="underline"
+                  onClick={() => window.confirm("Put today's class back to its usual time?") && undoReschedule(batch.id, todayIST(now))}
+                >
+                  Back to usual time
+                </button>
+              )}
+            </p>
+          )}
+          {isOwner && open && scheduledToday && !isMoved(session) && (
+            <button className="text-xs font-medium text-emerald-700 underline" onClick={() => setMoving(true)}>
+              🕒 Change today&apos;s time
+            </button>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p className="text-3xl font-bold text-emerald-700">
@@ -166,6 +187,8 @@ export default function SessionPage() {
           </div>
         </div>
       )}
+
+      {moving && <RescheduleSheet batch={batch} date={todayIST(now)} open={moving} onClose={() => setMoving(false)} />}
 
       <Sheet open={adding} onClose={() => setAdding(false)} title={`Add student to ${batch.name}`}>
         <AddStudentForm

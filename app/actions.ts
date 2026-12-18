@@ -29,6 +29,7 @@ import { todayIST } from "@/lib/time";
 import { saveCentreSettings } from "@/lib/server/settings";
 import * as staff from "@/lib/server/staff";
 import * as holidays from "@/lib/server/holidays";
+import * as reschedule from "@/lib/server/reschedule";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/db/schema";
@@ -42,6 +43,7 @@ import type {
   CentreSettingsInput,
   HolidayInput,
   NewStudentInput,
+  RescheduleInput,
   OptIn,
   ParentLinkInfo,
   Role,
@@ -213,6 +215,12 @@ export async function reopenClassAction(batchId: string) {
 export async function addHolidayAction(input: HolidayInput) {
   return act(({ centreId, userId }) => holidays.addHoliday(centreId, userId, input), { owner: true });
 }
+export async function rescheduleClassAction(input: RescheduleInput) {
+  return act(({ centreId }) => reschedule.rescheduleClass(centreId, input), { owner: true });
+}
+export async function undoRescheduleAction(batchId: string, date: string) {
+  return act(({ centreId }) => reschedule.undoReschedule(centreId, batchId, date), { owner: true });
+}
 export async function removeHolidayAction(holidayId: string) {
   return act(({ centreId }) => holidays.removeHoliday(centreId, holidayId), { owner: true });
 }
@@ -244,6 +252,9 @@ export async function addStudentAction(input: NewStudentInput, markInBatchId?: s
 }
 export async function importStudentsAction(csv: string, parentPermission: boolean) {
   return act(({ centreId, userId }) => roster.importStudents(centreId, userId, csv, parentPermission), { owner: true });
+}
+export async function setStudentBatchesAction(studentId: string, batchIds: string[]) {
+  return act(({ centreId }) => roster.setStudentBatches(centreId, studentId, batchIds), { owner: true });
 }
 export async function setOptInAction(studentId: string, optIn: OptIn) {
   return act(({ centreId }) => roster.setOptIn(centreId, studentId, optIn), { owner: true });

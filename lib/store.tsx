@@ -7,7 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as actions from "@/app/actions";
 import { planStudentImport, type ImportPlan } from "./studentImport";
-import type { ActionResult, AppState, BatchInput, CentreSettingsInput, HolidayInput, NewStudentInput, OptIn, SignupInput, StaffInput } from "./types";
+import type { ActionResult, AppState, BatchInput, CentreSettingsInput, HolidayInput, RescheduleInput, NewStudentInput, OptIn, SignupInput, StaffInput } from "./types";
 
 export type ImportPreview = ImportPlan & { unknownBatches: string[] };
 export type { NewStudentInput };
@@ -129,6 +129,11 @@ function useStoreValue() {
   // ----- holidays (owner) -----
   const addHoliday = useCallback((input: HolidayInput) => formAction(() => actions.addHolidayAction(input)), [formAction]);
   const removeHoliday = useCallback((id: string) => once(`holiday:${id}`, () => actions.removeHolidayAction(id)), [once]);
+  const rescheduleClass = useCallback((input: RescheduleInput) => formAction(() => actions.rescheduleClassAction(input)), [formAction]);
+  const undoReschedule = useCallback(
+    (batchId: string, date: string) => once(`move:${batchId}:${date}`, () => actions.undoRescheduleAction(batchId, date)),
+    [once],
+  );
 
   // Not arrived alerts, checked while the app is open (a server scheduler will do this for all centres).
   const signedIn = !!state;
@@ -173,6 +178,10 @@ function useStoreValue() {
     (csv: string, parentPermission: boolean) => once("import", () => actions.importStudentsAction(csv, parentPermission)),
     [once],
   );
+  const setStudentBatches = useCallback(
+    (id: string, batchIds: string[]) => formAction(() => actions.setStudentBatchesAction(id, batchIds)),
+    [formAction],
+  );
   const setOptIn = useCallback((id: string, optIn: OptIn) => once(`optin:${id}`, () => actions.setOptInAction(id, optIn)), [once]);
   const resetParentLink = useCallback((id: string) => once(`link:${id}`, () => actions.resetParentLinkAction(id)), [once]);
   const disconnectParents = useCallback((id: string) => once(`link:${id}`, () => actions.disconnectParentsAction(id)), [once]);
@@ -214,6 +223,9 @@ function useStoreValue() {
     reopenClass,
     addHoliday,
     removeHoliday,
+    rescheduleClass,
+    setStudentBatches,
+    undoReschedule,
     /** Sends anything now due (e.g. the moment a class's 2-minute undo window ends). */
     sendDueNow: check,
     addStudent,

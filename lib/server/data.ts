@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { attendanceEvents, batches, batchStudents, centres, holidays, messages, parentLinks, sessions, students, users } from "@/db/schema";
 import { sessionKey } from "@/lib/attendance";
@@ -60,7 +60,8 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
       .select({ s: sessions })
       .from(sessions)
       .innerJoin(batches, eq(batches.id, sessions.batchId))
-      .where(and(eq(batches.centreId, centreId), eq(sessions.date, date))),
+      // Today's classes, plus later days whose time was changed (shown on the Batches screen).
+      .where(and(eq(batches.centreId, centreId), or(eq(sessions.date, date), and(gt(sessions.date, date), isNotNull(sessions.startTime))))),
     db
       .select({ m: messages, studentName: students.name })
       .from(messages)
@@ -104,6 +105,9 @@ export async function loadCentreData(centreId: string): Promise<CentreData> {
       status: s.status,
       endedAt: s.endedAt?.toISOString() ?? null,
       notArrivedSent: s.notArrivedSent,
+      start: s.startTime?.slice(0, 5) ?? null,
+      end: s.endTime?.slice(0, 5) ?? null,
+      rescheduledAt: s.rescheduledAt?.toISOString() ?? null,
       events: eventRows
         .filter((e) => e.sessionId === s.id)
         .map((e) => ({ id: e.id, studentId: e.studentId, type: e.type, at: e.eventTime.toISOString(), messageSent: e.messageSent, by: e.recordedBy })),

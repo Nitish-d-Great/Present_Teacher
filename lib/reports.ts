@@ -9,10 +9,25 @@
  */
 import type { AttendanceEvent, Batch, Session, Student } from "./types";
 import { minutesNowIST, toMinutes } from "./time";
+import { withDayTimes } from "./attendance";
 
 export const LATE_AFTER_MIN = 10;
 
-export type ReportStudent = Student & { addedOn: string }; // YYYY-MM-DD (IST)
+/** A stretch of time a student was in a batch: from (inclusive, null = since added) to (exclusive, null = still in it). */
+export type BatchPeriod = { batchId: string; from: string | null; to: string | null };
+
+export type ReportStudent = Student & {
+  addedOn: string; // YYYY-MM-DD (IST)
+  /** Every batch they are or were in, with dates. Without it, their current batches count for all dates. */
+  periods?: BatchPeriod[];
+};
+
+/** Was this student in this batch on this date? */
+export function inBatchOn(student: ReportStudent, batchId: string, date: string): boolean {
+  if (student.addedOn > date) return false;
+  if (!student.periods) return student.batchIds.includes(batchId);
+  return student.periods.some((p) => p.batchId === batchId && (!p.from || p.from <= date) && (!p.to || date < p.to));
+}
 
 export type ReportData = {
   month: string; // YYYY-MM
@@ -85,7 +100,7 @@ export function studentInClass(session: Session, batch: Batch, studentId: string
 
 function rosterFor(data: ReportData, batch: Batch, date: string): ReportStudent[] {
   return data.students
-    .filter((s) => s.batchIds.includes(batch.id) && s.addedOn <= date)
+    .filter((s) => inBatchOn(s, batch.id, date))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -95,7 +110,8 @@ export function classDays(data: ReportData, batchId?: string): ClassDay[] {
   return data.sessions
     .filter((s) => classHeld(s) && (!batchId || s.batchId === batchId) && batchById.has(s.batchId))
     .map((s) => {
-      const batch = batchById.get(s.batchId)!;
+      // That day's times (a rescheduled class is "late" relative to its new start).
+      const batch = withDayTimes(batchById.get(s.batchId)!, s);
       const rows = rosterFor(data, batch, s.date).map((student) => ({ student, result: studentInClass(s, batch, student.id) }));
       return {
         date: s.date,

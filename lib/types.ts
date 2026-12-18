@@ -1,7 +1,7 @@
 export type Lang = "en" | "hi" | "both";
 export type OptIn = "pending" | "confirmed" | "opted_out" | "no_whatsapp";
 export type AlertKey = "arrived" | "not_arrived" | "left_early" | "class_ended" | "class_cancelled";
-export type TemplateName = AlertKey | "opt_in" | "correction" | "cancel_undone" | "end_undone" | "holiday" | "holiday_undone";
+export type TemplateName = AlertKey | "opt_in" | "correction" | "cancel_undone" | "end_undone" | "holiday" | "holiday_undone" | "rescheduled" | "reschedule_undone";
 
 /** The signed-in tutor, as the screens see it (never includes the password hash). */
 export type Role = "owner" | "tutor";
@@ -64,6 +64,18 @@ export type Session = {
   endedAt: string | null;
   notArrivedSent: boolean;
   events: AttendanceEvent[];
+  /** A one-off time for this day ("HH:MM"); absent or null = the batch's usual time. */
+  start?: string | null;
+  end?: string | null;
+  rescheduledAt?: string | null;
+};
+
+export type RescheduleInput = {
+  batchId: string;
+  date: string; // YYYY-MM-DD
+  start: string; // HH:MM
+  end: string;
+  notifyParents: boolean;
 };
 
 export type OutMessage = {
