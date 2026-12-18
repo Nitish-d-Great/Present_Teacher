@@ -23,7 +23,9 @@ import {
 import { checkResetToken, requestPasswordReset, resetPassword } from "@/lib/server/passwordReset";
 import * as attendance from "@/lib/server/attendance";
 import * as roster from "@/lib/server/roster";
-import { loadReport } from "@/lib/server/reports";
+import { loadAttendance, loadReport } from "@/lib/server/reports";
+import { needsAttention, type AttentionRow } from "@/lib/dashboard";
+import { todayIST } from "@/lib/time";
 import { saveCentreSettings } from "@/lib/server/settings";
 import * as staff from "@/lib/server/staff";
 import * as holidays from "@/lib/server/holidays";
@@ -281,6 +283,21 @@ export async function removeTutorAction(userId: string) {
 }
 
 // ---------- reports ----------
+
+/** The owner's "Needs attention" list: students missing 3+ of their last 5 classes (looks back 45 days). */
+export async function getAttentionAction(): Promise<{ data?: AttentionRow[]; error?: string }> {
+  const c = await currentUser();
+  if (!c) return { error: "Your login has expired. Please log in again." };
+  if (c.role !== "owner") return { error: OWNER_ONLY };
+  try {
+    const today = todayIST();
+    const from = todayIST(new Date(Date.now() - 45 * 86_400_000));
+    return { data: needsAttention(await loadAttendance(c.centreId, from, today), today) };
+  } catch (e) {
+    console.error(e);
+    return { error: "Couldn't load this list. Please try again." };
+  }
+}
 
 export async function getReportAction(month: string): Promise<{ data?: ReportData; error?: string }> {
   const c = await currentUser();

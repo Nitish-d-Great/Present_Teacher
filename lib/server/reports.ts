@@ -16,7 +16,11 @@ export function validMonth(month: string): boolean {
 export async function loadReport(centreId: string, month: string): Promise<ReportData> {
   if (!validMonth(month)) throw new UserError("Invalid month");
   const [from, to] = monthRange(month);
+  return { month, ...(await loadAttendance(centreId, from, to)) };
+}
 
+/** Attendance for a centre between two dates (YYYY-MM-DD, inclusive). */
+export async function loadAttendance(centreId: string, from: string, to: string): Promise<Omit<ReportData, "month">> {
   const [batchRows, studentRows, links, sessionRows] = await Promise.all([
     db.select().from(batches).where(eq(batches.centreId, centreId)),
     db.select().from(students).where(eq(students.centreId, centreId)),
@@ -52,7 +56,6 @@ export async function loadReport(centreId: string, month: string): Promise<Repor
   }));
 
   return {
-    month,
     batches: batchRows.map(toBatch),
     students: studentRows.map((r) => ({ ...toStudent(r, batchIdsByStudent.get(r.id)), addedOn: todayIST(r.createdAt) })),
     sessions: reportSessions,
