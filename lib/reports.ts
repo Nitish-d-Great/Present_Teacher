@@ -9,6 +9,7 @@
  */
 import type { AttendanceEvent, Batch, Session, Student } from "./types";
 import { minutesNowIST, toMinutes } from "./time";
+import { withDayTimes } from "./attendance";
 
 export const LATE_AFTER_MIN = 10;
 
@@ -95,7 +96,8 @@ export function classDays(data: ReportData, batchId?: string): ClassDay[] {
   return data.sessions
     .filter((s) => classHeld(s) && (!batchId || s.batchId === batchId) && batchById.has(s.batchId))
     .map((s) => {
-      const batch = batchById.get(s.batchId)!;
+      // That day's times (a rescheduled class is "late" relative to its new start).
+      const batch = withDayTimes(batchById.get(s.batchId)!, s);
       const rows = rosterFor(data, batch, s.date).map((student) => ({ student, result: studentInClass(s, batch, student.id) }));
       return {
         date: s.date,

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
 import { dayOfWeekIST, formatHM, formatLongDate, formatShortDate, minutesNowIST, toMinutes, todayIST } from "@/lib/time";
-import { holidayFor, sessionKey, studentMark } from "@/lib/attendance";
+import { holidayFor, isMoved, sessionKey, studentMark, withDayTimes } from "@/lib/attendance";
 import { Badge, Button, Card } from "@/components/ui";
 import { NeedsAttention, TodayGlance } from "@/components/OwnerToday";
 
@@ -15,8 +15,10 @@ export default function TodayPage() {
 
   const date = todayIST(now);
   const mins = minutesNowIST(now);
+  // Each with today's times (a class moved to another time today shows, sorts and runs at the new time).
   const batches = data.batches
     .filter((b) => !b.archived && b.days.includes(dayOfWeekIST(now)))
+    .map((b) => withDayTimes(b, data.sessions[sessionKey(b.id, date)]))
     .sort((a, b) => a.start.localeCompare(b.start));
 
   return (
@@ -92,6 +94,7 @@ export default function TodayPage() {
                   <p className="truncate font-semibold text-slate-900">{b.name}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     {badge}
+                    {isMoved(session) && <Badge tone="blue">Time changed</Badge>}
                     {session?.notArrivedSent && <Badge tone="blue">Not arrived sent</Badge>}
                   </div>
                 </div>

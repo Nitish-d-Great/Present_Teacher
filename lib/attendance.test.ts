@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { studentMark, canUndo, classEndedRecipients, notArrivedDue, closeNoticeLeft, CLOSE_NOTICE_DELAY_MS, holidayFor } from "./attendance";
+import { studentMark, canUndo, classEndedRecipients, notArrivedDue, closeNoticeLeft, CLOSE_NOTICE_DELAY_MS, holidayFor, withDayTimes } from "./attendance";
 import { parseLoginId, passwordProblem } from "./validation";
 import type { AttendanceEvent, Batch, Session } from "./types";
 
@@ -100,5 +100,19 @@ describe("holidayFor", () => {
     expect(holidayFor(hols, "b1", "2026-12-26")?.id).toBe("2");
     expect(holidayFor(hols, "b2", "2026-12-26")).toBeUndefined();
     expect(holidayFor(hols, "b1", "2026-12-27")).toBeUndefined();
+  });
+});
+
+describe("withDayTimes", () => {
+  const b: Batch = { id: "b", name: "Maths", subject: "Maths", days: [1], start: "16:00", end: "17:30", archived: false };
+  it("uses the day's one-off time when set, the usual time otherwise", () => {
+    expect(withDayTimes(b, { start: "17:00", end: "18:30" })).toMatchObject({ start: "17:00", end: "18:30" });
+    expect(withDayTimes(b, { start: null, end: null })).toBe(b);
+    expect(withDayTimes(b, undefined)).toBe(b);
+  });
+  it("Not arrived follows the new start time", () => {
+    const moved = withDayTimes(b, { start: "17:00", end: "18:30" });
+    expect(notArrivedDue(undefined, moved, 15, 16 * 60 + 20)).toBe(false); // 4:20 PM: old due time, but class now starts at 5
+    expect(notArrivedDue(undefined, moved, 15, 17 * 60 + 15)).toBe(true);
   });
 });

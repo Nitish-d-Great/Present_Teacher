@@ -60,6 +60,15 @@ const TEMPLATES: Record<TemplateName, { en: (v: TemplateVars) => string; hi: (v:
     en: (v) => `${v.centre}: Please ignore the earlier message. ${v.subject ? `The ${v.subject} class` : "Classes"} on ${v.date} will happen as usual.`,
     hi: (v) => `${v.centre}: कृपया पिछला संदेश अनदेखा करें। ${v.date} को ${v.subject ? `${v.subject} की कक्षा` : "कक्षाएँ"} हमेशा की तरह होंगी।`,
   },
+  // A one-off time change: time = the new "5:00 PM–6:30 PM", start = the usual start time.
+  rescheduled: {
+    en: (v) => `${v.centre}: The ${v.subject} class on ${v.date} is moved to ${v.time} (usual time ${v.start}).`,
+    hi: (v) => `${v.centre}: ${v.date} को ${v.subject} की कक्षा का समय बदलकर ${v.time} कर दिया गया है (सामान्य समय ${v.start})।`,
+  },
+  reschedule_undone: {
+    en: (v) => `${v.centre}: Please ignore the earlier message. The ${v.subject} class on ${v.date} is at the usual time, ${v.start}.`,
+    hi: (v) => `${v.centre}: कृपया पिछला संदेश अनदेखा करें। ${v.date} को ${v.subject} की कक्षा सामान्य समय ${v.start} पर ही होगी।`,
+  },
   correction: {
     en: (v) => `${v.centre}: Please ignore the earlier message about ${v.student}. It was sent by mistake.`,
     hi: (v) => `${v.centre}: ${v.student} के बारे में पिछला संदेश गलती से गया था, कृपया अनदेखा करें।`,
@@ -85,4 +94,6 @@ export const TEMPLATE_LABELS: Record<TemplateName, string> = {
   end_undone: "Class reopened",
   holiday: "Holiday",
   holiday_undone: "Holiday removed",
+  rescheduled: "Time changed",
+  reschedule_undone: "Time back to usual",
 };

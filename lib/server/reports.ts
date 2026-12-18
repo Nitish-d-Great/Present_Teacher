@@ -50,6 +50,9 @@ export async function loadAttendance(centreId: string, from: string, to: string)
     status: s.status,
     endedAt: s.endedAt?.toISOString() ?? null,
     notArrivedSent: s.notArrivedSent,
+      start: s.startTime?.slice(0, 5) ?? null,
+      end: s.endTime?.slice(0, 5) ?? null,
+      rescheduledAt: s.rescheduledAt?.toISOString() ?? null,
     events: eventRows
       .filter((e) => e.sessionId === s.id)
       .map((e) => ({ id: e.id, studentId: e.studentId, type: e.type, at: e.eventTime.toISOString(), messageSent: e.messageSent })),

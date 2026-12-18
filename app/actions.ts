@@ -29,6 +29,7 @@ import { todayIST } from "@/lib/time";
 import { saveCentreSettings } from "@/lib/server/settings";
 import * as staff from "@/lib/server/staff";
 import * as holidays from "@/lib/server/holidays";
+import * as reschedule from "@/lib/server/reschedule";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/db/schema";
@@ -42,6 +43,7 @@ import type {
   CentreSettingsInput,
   HolidayInput,
   NewStudentInput,
+  RescheduleInput,
   OptIn,
   ParentLinkInfo,
   Role,
@@ -212,6 +214,12 @@ export async function reopenClassAction(batchId: string) {
 }
 export async function addHolidayAction(input: HolidayInput) {
   return act(({ centreId, userId }) => holidays.addHoliday(centreId, userId, input), { owner: true });
+}
+export async function rescheduleClassAction(input: RescheduleInput) {
+  return act(({ centreId }) => reschedule.rescheduleClass(centreId, input), { owner: true });
+}
+export async function undoRescheduleAction(batchId: string, date: string) {
+  return act(({ centreId }) => reschedule.undoReschedule(centreId, batchId, date), { owner: true });
 }
 export async function removeHolidayAction(holidayId: string) {
   return act(({ centreId }) => holidays.removeHoliday(centreId, holidayId), { owner: true });

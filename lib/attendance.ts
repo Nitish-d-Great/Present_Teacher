@@ -8,7 +8,7 @@ export const UNDO_WINDOW_MS = 10 * 60 * 1000;
  * so a wrong tap can be undone without parents ever knowing.
  */
 export const CLOSE_NOTICE_DELAY_MS = 2 * 60 * 1000;
-export const HELD_TEMPLATES = ["class_ended", "class_cancelled", "holiday"] as const;
+export const HELD_TEMPLATES = ["class_ended", "class_cancelled", "holiday", "rescheduled"] as const;
 
 /** Milliseconds left before parents are told a class ended or was cancelled (0 once they have been, or if it's open). */
 export function closeNoticeLeft(session: Pick<Session, "status" | "endedAt"> | undefined, now: Date): number {
@@ -57,6 +57,16 @@ export function notArrivedDue(
 /** The holiday that applies to this batch on this date, if any (a whole-centre one counts for every batch). */
 export function holidayFor(holidays: Holiday[], batchId: string, date: string): Holiday | undefined {
   return holidays.find((h) => h.date === date && (h.batchId === null || h.batchId === batchId));
+}
+
+/** The batch with this day's times: a one-off change (reschedule) replaces the usual start and end. */
+export function withDayTimes(batch: Batch, session?: Pick<Session, "start" | "end"> | null): Batch {
+  return session?.start && session.end ? { ...batch, start: session.start, end: session.end } : batch;
+}
+
+/** True when this day's class runs at a different time from usual. */
+export function isMoved(session?: Pick<Session, "start" | "end"> | null): boolean {
+  return !!(session?.start && session.end);
 }
 
 export function sessionKey(batchId: string, date: string): string {
