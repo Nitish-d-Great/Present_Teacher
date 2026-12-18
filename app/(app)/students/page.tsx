@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useStore, type ImportPreview } from "@/lib/store";
-import { AddStudentForm } from "@/components/AddStudentForm";
+import { AddStudentForm, BatchPicker } from "@/components/AddStudentForm";
 import { ParentConnect } from "@/components/ParentConnect";
 import { Badge, Button, Card, CheckField, ErrorText, Sheet, displayPhone, optInBadge } from "@/components/ui";
-import type { Student } from "@/lib/types";
+import type { Batch, Student } from "@/lib/types";
 
 const SAMPLE_CSV = "Name,Parent Name,Parent Phone,Batches\nRohan Kumar,Anil Kumar,9876543210,Class 10 Maths\n";
 
@@ -113,9 +113,10 @@ export default function StudentsPage() {
               <p>Parent: {current.parentName ?? "—"}</p>
               <p>Mobile: {displayPhone(current.parentPhone)}</p>
               {current.parentPhone2 && <p>Second number: {displayPhone(current.parentPhone2)}</p>}
-              <p>Batches: {current.batchIds.map((id) => batchName.get(id)).filter(Boolean).join(", ") || "None"}</p>
+              {!isOwner && <p>Batches: {current.batchIds.map((id) => batchName.get(id)).filter(Boolean).join(", ") || "None"}</p>}
               <div className="pt-1">{optInBadge(current.optIn)}</div>
             </div>
+            {isOwner && <StudentBatches key={current.id} student={current} batches={batches} />}
             <ParentConnect student={current} centreName={data.centre.name} />
             {isOwner && (
             <Button
@@ -231,6 +232,42 @@ function ImportForm({ onDone }: { onDone: () => void }) {
             {preview.errors.length > 0 ? " (skip problem rows)" : ""}
           </Button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Owner: move a student to other batches (or up a class). Their past attendance stays in the old batch's reports. */
+function StudentBatches({ student, batches }: { student: Student; batches: Batch[] }) {
+  const { setStudentBatches } = useStore();
+  const [ids, setIds] = useState(student.batchIds);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const changed = ids.length !== student.batchIds.length || ids.some((id) => !student.batchIds.includes(id));
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+      <BatchPicker batches={batches} value={ids} onChange={setIds} />
+      {changed && (
+        <>
+          <p className="text-xs text-slate-500">Past attendance stays in the old batch&apos;s reports. New batches count from today.</p>
+          <ErrorText>{error}</ErrorText>
+          <div className="flex gap-2">
+            <Button variant="secondary" className="min-h-10 flex-1 text-sm" onClick={() => setIds(student.batchIds)}>
+              Undo
+            </Button>
+            <Button
+              className="min-h-10 flex-1 text-sm"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError(await setStudentBatches(student.id, ids));
+                setBusy(false);
+              }}
+            >
+              {busy ? "Saving…" : "Save batches"}
+            </Button>
+          </div>
+        </>
       )}
     </div>
   );
