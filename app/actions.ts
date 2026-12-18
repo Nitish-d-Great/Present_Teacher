@@ -253,6 +253,9 @@ export async function addStudentAction(input: NewStudentInput, markInBatchId?: s
 export async function importStudentsAction(csv: string, parentPermission: boolean) {
   return act(({ centreId, userId }) => roster.importStudents(centreId, userId, csv, parentPermission), { owner: true });
 }
+export async function setStudentBatchesAction(studentId: string, batchIds: string[]) {
+  return act(({ centreId }) => roster.setStudentBatches(centreId, studentId, batchIds), { owner: true });
+}
 export async function setOptInAction(studentId: string, optIn: OptIn) {
   return act(({ centreId }) => roster.setOptIn(centreId, studentId, optIn), { owner: true });
 }

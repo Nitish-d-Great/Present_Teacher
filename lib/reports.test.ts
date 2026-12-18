@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classDays, classHeld, monthlySummary, monthRange, shiftMonth, studentHistory, type ReportData, type ReportStudent } from "./reports";
+import { classDays, classHeld, inBatchOn, monthlySummary, monthRange, shiftMonth, studentHistory, type ReportData, type ReportStudent } from "./reports";
 import type { AttendanceEvent, Batch, Session } from "./types";
 
 // 16:00 IST = 10:30 UTC
@@ -112,5 +112,44 @@ describe("month helpers", () => {
     expect(monthRange("2028-02")).toEqual(["2028-02-01", "2028-02-29"]);
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+  });
+});
+
+describe("moving batches keeps history", () => {
+  const physics: Batch = { ...maths, id: "p", name: "Physics", subject: "Physics" };
+  // Moved from Maths to Physics on Dec 10.
+  const moved: ReportStudent = {
+    ...student("m1"),
+    batchIds: ["p"],
+    periods: [
+      { batchId: "m", from: null, to: "2026-12-10" },
+      { batchId: "p", from: "2026-12-10", to: null },
+    ],
+  };
+  const d: ReportData = {
+    month: "2026-12",
+    batches: [maths, physics],
+    students: [moved],
+    sessions: [
+      session("2026-12-03", [ev("m1", "in", at("2026-12-03", "16:00"))]),
+      session("2026-12-08", []), // ended, m1 absent from Maths
+      { ...session("2026-12-08", []), batchId: "p" }, // Physics before the move: not his class yet
+      session("2026-12-10", []), // Maths after the move: not his class any more
+      { ...session("2026-12-10", [ev("m1", "in", at("2026-12-10", "16:00"))]), batchId: "p" },
+    ],
+  };
+
+  it("counts him in Maths only before the move, and in Physics only from the move", () => {
+    const maths = monthlySummary(d, "m").find((r) => r.student.id === "m1")!;
+    expect([maths.held, maths.attended]).toEqual([2, 1]);
+    const phys = monthlySummary(d, "p").find((r) => r.student.id === "m1")!;
+    expect([phys.held, phys.attended]).toEqual([1, 1]);
+  });
+
+  it("inBatchOn checks the dates", () => {
+    expect(inBatchOn(moved, "m", "2026-12-09")).toBe(true);
+    expect(inBatchOn(moved, "m", "2026-12-10")).toBe(false);
+    expect(inBatchOn(moved, "p", "2026-12-09")).toBe(false);
+    expect(inBatchOn(moved, "p", "2026-12-10")).toBe(true);
   });
 });

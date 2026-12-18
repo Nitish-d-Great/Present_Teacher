@@ -178,6 +178,10 @@ function useStoreValue() {
     (csv: string, parentPermission: boolean) => once("import", () => actions.importStudentsAction(csv, parentPermission)),
     [once],
   );
+  const setStudentBatches = useCallback(
+    (id: string, batchIds: string[]) => formAction(() => actions.setStudentBatchesAction(id, batchIds)),
+    [formAction],
+  );
   const setOptIn = useCallback((id: string, optIn: OptIn) => once(`optin:${id}`, () => actions.setOptInAction(id, optIn)), [once]);
   const resetParentLink = useCallback((id: string) => once(`link:${id}`, () => actions.resetParentLinkAction(id)), [once]);
   const disconnectParents = useCallback((id: string) => once(`link:${id}`, () => actions.disconnectParentsAction(id)), [once]);
@@ -220,6 +224,7 @@ function useStoreValue() {
     addHoliday,
     removeHoliday,
     rescheduleClass,
+    setStudentBatches,
     undoReschedule,
     /** Sends anything now due (e.g. the moment a class's 2-minute undo window ends). */
     sendDueNow: check,

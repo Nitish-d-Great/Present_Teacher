@@ -2,7 +2,8 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/lib/db";
-import { batches, batchStudents, parentLinks, students } from "@/db/schema";
+import { batches, batchHistory, batchStudents, parentLinks, students } from "@/db/schema";
+import { todayIST } from "@/lib/time";
 import { normalizeIndianMobile, planStudentImport, studentKey } from "@/lib/studentImport";
 import type { BatchInput, BatchParentLinks, NewStudentInput, OptIn, ParentLinkInfo } from "@/lib/types";
 import { UserError } from "./accounts";
@@ -20,6 +21,42 @@ async function ownBatchIds(centreId: string, ids: string[]): Promise<string[]> {
 
 async function runBatch(queries: BatchItem<"pg">[]) {
   if (queries.length) await db.batch(queries as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+}
+
+type Membership = typeof batchStudents.$inferSelect;
+
+/**
+ * Queries that change a student's batches from `current` to `next`. Batches they leave go to batch_history
+ * (so past reports still count them there); batches they join start today (so earlier classes don't mark them absent).
+ */
+function membershipChanges(studentId: string, current: Membership[], next: string[]): BatchItem<"pg">[] {
+  const today = todayIST();
+  const queries: BatchItem<"pg">[] = [];
+  for (const m of current) {
+    if (next.includes(m.batchId)) continue;
+    queries.push(db.delete(batchStudents).where(and(eq(batchStudents.batchId, m.batchId), eq(batchStudents.studentId, studentId))));
+    queries.push(db.insert(batchHistory).values({ batchId: m.batchId, studentId, joinedOn: m.joinedOn, leftOn: today }));
+  }
+  const joined = next.filter((id) => !current.some((m) => m.batchId === id));
+  if (joined.length) queries.push(db.insert(batchStudents).values(joined.map((batchId) => ({ batchId, studentId, joinedOn: today }))));
+  return queries;
+}
+
+/** Changes a student's batches (moving batch, or moving up a class). Their attendance history stays. */
+export async function setStudentBatches(centreId: string, studentId: string, batchIds: string[]): Promise<string> {
+  const [student] = await db
+    .select({ id: students.id, name: students.name })
+    .from(students)
+    .where(and(eq(students.id, studentId), eq(students.centreId, centreId), eq(students.archived, false)));
+  if (!student) throw new UserError("Student not found");
+  const [next, current] = await Promise.all([
+    ownBatchIds(centreId, [...new Set(batchIds)]),
+    db.select().from(batchStudents).where(eq(batchStudents.studentId, studentId)),
+  ]);
+  const queries = membershipChanges(studentId, current, next);
+  if (!queries.length) return "No change";
+  await runBatch(queries);
+  return `${student.name}'s batches updated. Their attendance history is kept`;
 }
 
 const PERMISSION_NEEDED = "Please tick the box to confirm you have the parents' permission";
@@ -61,9 +98,14 @@ export async function addStudent(centreId: string, userId: string, input: NewStu
  * existing students (same name + parent number) are updated, new ones added, nobody deleted.
  */
 export async function importStudents(centreId: string, userId: string, csv: string, parentPermission: boolean): Promise<string> {
-  const [existingRows, batchRows] = await Promise.all([
+  const [existingRows, batchRows, memberships] = await Promise.all([
     db.select().from(students).where(and(eq(students.centreId, centreId), eq(students.archived, false))),
     db.select().from(batches).where(and(eq(batches.centreId, centreId), eq(batches.archived, false))),
+    db
+      .select({ m: batchStudents })
+      .from(batchStudents)
+      .innerJoin(students, eq(students.id, batchStudents.studentId))
+      .where(eq(students.centreId, centreId)),
   ]);
   const plan = planStudentImport(csv, existingRows);
   if (plan.toCreate.length + plan.toUpdate.length === 0) throw new UserError("No valid rows to import");
@@ -83,9 +125,9 @@ export async function importStudents(centreId: string, userId: string, csv: stri
         .where(and(eq(students.id, row.studentId), eq(students.centreId, centreId))),
     );
     if (row.batches.length) {
-      queries.push(db.delete(batchStudents).where(eq(batchStudents.studentId, row.studentId)));
-      const ids = toIds(row.batches);
-      if (ids.length) queries.push(db.insert(batchStudents).values(ids.map((batchId) => ({ batchId, studentId: row.studentId }))));
+      // Same as moving batches by hand: batches they leave keep their history.
+      const current = memberships.map((r) => r.m).filter((m) => m.studentId === row.studentId);
+      queries.push(...membershipChanges(row.studentId, current, toIds(row.batches)));
     }
   }
 

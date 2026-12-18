@@ -43,6 +43,13 @@
       "when": 1797578124230,
       "tag": "0005_reschedule",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797578356597,
+      "tag": "0006_batch_history",
+      "breakpoints": true
     }
   ]
 }
