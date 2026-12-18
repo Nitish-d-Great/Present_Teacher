@@ -128,20 +128,20 @@ function useStoreValue() {
 
   // Not arrived alerts, checked while the app is open (a server scheduler will do this for all centres).
   const signedIn = !!state;
+  const check = useCallback(async () => {
+    try {
+      const r = await actions.tickAction();
+      if (r) apply(r);
+    } catch {
+      // offline: try again next time
+    }
+  }, [apply]);
   useEffect(() => {
     if (!signedIn) return;
-    const check = async () => {
-      try {
-        const r = await actions.tickAction();
-        if (r) apply(r);
-      } catch {
-        // offline: try again next time
-      }
-    };
     check();
     const t = window.setInterval(check, 30_000);
     return () => window.clearInterval(t);
-  }, [signedIn, apply]);
+  }, [signedIn, check]);
 
   // ----- students -----
 
@@ -208,6 +208,8 @@ function useStoreValue() {
     endClass,
     cancelClass,
     reopenClass,
+    /** Sends anything now due (e.g. the moment a class's 2-minute undo window ends). */
+    sendDueNow: check,
     addStudent,
     previewImport,
     applyImport,
