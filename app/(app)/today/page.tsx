@@ -6,6 +6,7 @@ import { useNow } from "@/lib/useNow";
 import { dayOfWeekIST, formatHM, formatLongDate, formatShortDate, minutesNowIST, toMinutes, todayIST } from "@/lib/time";
 import { holidayFor, sessionKey, studentMark } from "@/lib/attendance";
 import { Badge, Button, Card } from "@/components/ui";
+import { NeedsAttention, TodayGlance } from "@/components/OwnerToday";
 
 export default function TodayPage() {
   const { data, loadSampleData, isOwner } = useStore();
@@ -56,6 +57,9 @@ export default function TodayPage() {
           )}
         </Card>
       )}
+
+      {isOwner && batches.length > 0 && <TodayGlance data={data} batches={batches} now={now} />}
+      {isOwner && data.batches.length > 0 && <NeedsAttention />}
 
       {data.batches.length > 0 && batches.length === 0 && (
         <Card className="text-center text-slate-600">No classes scheduled today.</Card>
