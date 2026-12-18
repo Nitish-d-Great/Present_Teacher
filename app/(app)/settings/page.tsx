@@ -139,12 +139,17 @@ function CentreSettings() {
 }
 
 export default function SettingsPage() {
-  const { isOwner } = useStore();
+  const { isOwner, account } = useStore();
   return (
     <div className="space-y-4">
       {isOwner && <CentreSettings />}
       {isOwner && <StaffSettings />}
       <AccountSettings />
+      {account?.isAdmin && (
+        <Link href="/admin" className="block rounded-xl border border-slate-300 bg-white px-4 py-3 text-center text-sm font-semibold text-slate-800">
+          🛠 Present Teacher admin panel
+        </Link>
+      )}
       <p className="pb-2 text-center text-xs text-slate-500">
         <Link href="/terms" className="underline">
           Terms of Use

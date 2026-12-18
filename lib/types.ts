@@ -12,6 +12,8 @@ export type ClientAccount = {
   email: string | null;
   phone: string | null;
   role: Role;
+  /** On the Present Teacher team (can open /admin). */
+  isAdmin?: boolean;
 };
 
 /** Someone who can log in to a centre, as the owner's Staff list shows them. */

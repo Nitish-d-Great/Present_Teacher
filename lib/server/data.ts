@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, or, sql } from "drizzl
 import { db } from "@/lib/db";
 import { attendanceEvents, batches, batchStudents, centres, holidays, messages, parentLinks, sessions, students, users } from "@/db/schema";
 import { sessionKey } from "@/lib/attendance";
+import { isAdminEmail } from "./adminList";
 import { todayIST } from "@/lib/time";
 import type { AppState, Batch, Centre, CentreData, Session, Student } from "@/lib/types";
 
@@ -147,7 +148,7 @@ export async function loadAppState(userId: string, centreId: string): Promise<Ap
   if (!centre) return null;
   const data = await loadCentreData(centreId);
   return {
-    account: { id: user.id, name: user.name ?? "", email: user.email, phone: user.phone, role: user.role === "owner" ? "owner" : "tutor" },
+    account: { id: user.id, name: user.name ?? "", email: user.email, phone: user.phone, role: user.role === "owner" ? "owner" : "tutor", isAdmin: isAdminEmail(user.email) },
     data,
   };
 }
