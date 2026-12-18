@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { studentMark, canUndo, classEndedRecipients, notArrivedDue } from "./attendance";
+import { studentMark, canUndo, classEndedRecipients, notArrivedDue, closeNoticeLeft, CLOSE_NOTICE_DELAY_MS } from "./attendance";
 import { parseLoginId, passwordProblem } from "./validation";
 import type { AttendanceEvent, Batch, Session } from "./types";
 
@@ -65,5 +65,24 @@ describe("login validation", () => {
   it("requires 8+ character passwords", () => {
     expect(passwordProblem("short")).toMatch(/at least 8/);
     expect(passwordProblem("longenough")).toBeNull();
+  });
+});
+
+describe("closeNoticeLeft (2-minute undo before parents are told)", () => {
+  const closedAt = "2026-12-18T10:00:00.000Z";
+  const at = (s: number) => new Date(Date.parse(closedAt) + s * 1000);
+
+  it("counts down from 2 minutes after the class is ended or cancelled", () => {
+    expect(closeNoticeLeft({ status: "ended", endedAt: closedAt }, at(0))).toBe(CLOSE_NOTICE_DELAY_MS);
+    expect(closeNoticeLeft({ status: "cancelled", endedAt: closedAt }, at(90))).toBe(30_000);
+  });
+  it("is 0 once the 2 minutes are up", () => {
+    expect(closeNoticeLeft({ status: "ended", endedAt: closedAt }, at(120))).toBe(0);
+    expect(closeNoticeLeft({ status: "ended", endedAt: closedAt }, at(600))).toBe(0);
+  });
+  it("is 0 for an open class, or a cancelled one from before the close time was kept", () => {
+    expect(closeNoticeLeft({ status: "scheduled", endedAt: null }, at(0))).toBe(0);
+    expect(closeNoticeLeft({ status: "cancelled", endedAt: null }, at(0))).toBe(0);
+    expect(closeNoticeLeft(undefined, at(0))).toBe(0);
   });
 });

@@ -124,6 +124,7 @@ function useStoreValue() {
   const undo = useCallback((b: string, s: string) => once(`mark:${s}`, () => actions.undoAction(b, s)), [once]);
   const endClass = useCallback((b: string) => once(`end:${b}`, () => actions.endClassAction(b)), [once]);
   const cancelClass = useCallback((b: string) => once(`end:${b}`, () => actions.cancelClassAction(b)), [once]);
+  const reopenClass = useCallback((b: string) => once(`end:${b}`, () => actions.reopenClassAction(b)), [once]);
 
   // Not arrived alerts, checked while the app is open (a server scheduler will do this for all centres).
   const signedIn = !!state;
@@ -206,6 +207,7 @@ function useStoreValue() {
     undo,
     endClass,
     cancelClass,
+    reopenClass,
     addStudent,
     previewImport,
     applyImport,

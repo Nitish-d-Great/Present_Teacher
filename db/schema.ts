@@ -122,6 +122,7 @@ export const sessions = pgTable(
     batchId: uuid("batch_id").notNull().references(() => batches.id),
     date: date("date").notNull(),
     status: sessionStatusEnum("status").notNull().default("scheduled"),
+    // When the class was ended or cancelled. Its "class ended/cancelled" messages carry the same created_at.
     endedAt: timestamp("ended_at", { withTimezone: true }),
     notArrivedSent: boolean("not_arrived_sent").notNull().default(false),
   },
