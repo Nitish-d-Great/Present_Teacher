@@ -26,6 +26,7 @@ import * as roster from "@/lib/server/roster";
 import { loadReport } from "@/lib/server/reports";
 import { saveCentreSettings } from "@/lib/server/settings";
 import * as staff from "@/lib/server/staff";
+import * as holidays from "@/lib/server/holidays";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/db/schema";
@@ -37,6 +38,7 @@ import type {
   BatchInput,
   BatchParentLinks,
   CentreSettingsInput,
+  HolidayInput,
   NewStudentInput,
   OptIn,
   ParentLinkInfo,
@@ -205,6 +207,12 @@ export async function cancelClassAction(batchId: string) {
 }
 export async function reopenClassAction(batchId: string) {
   return act(({ centreId }) => attendance.reopenClass(centreId, batchId));
+}
+export async function addHolidayAction(input: HolidayInput) {
+  return act(({ centreId, userId }) => holidays.addHoliday(centreId, userId, input), { owner: true });
+}
+export async function removeHolidayAction(holidayId: string) {
+  return act(({ centreId }) => holidays.removeHoliday(centreId, holidayId), { owner: true });
 }
 
 /** Called every 30 seconds while the app is open. The real scheduler will run this for all centres. */

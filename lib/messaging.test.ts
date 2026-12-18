@@ -56,3 +56,19 @@ describe("reopen messages", () => {
     expect(both).toContain("अभी समाप्त नहीं हुई है");
   });
 });
+
+describe("holiday messages", () => {
+  it("whole centre, with a reason", () => {
+    expect(renderMessage("holiday", "en", { centre: "Sharma Classes", date: "Fri, 25 Dec", reason: "Christmas" })).toBe(
+      "Sharma Classes: No classes on Fri, 25 Dec (Christmas). The centre is closed that day.",
+    );
+  });
+  it("one batch, no reason", () => {
+    expect(renderMessage("holiday", "en", { centre: "Sharma Classes", date: "Sat, 26 Dec", subject: "Maths" })).toBe("Sharma Classes: No Maths class on Sat, 26 Dec.");
+  });
+  it("removal says classes happen as usual, in Hindi too", () => {
+    const both = renderMessage("holiday_undone", "both", { centre: "Sharma Classes", date: "Fri, 25 Dec" });
+    expect(both).toContain("Classes on Fri, 25 Dec will happen as usual.");
+    expect(both).toContain("कक्षाएँ हमेशा की तरह होंगी");
+  });
+});
